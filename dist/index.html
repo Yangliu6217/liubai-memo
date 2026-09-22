@@ -1,0 +1,738 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2331a8">
+  <meta name="description" content="一款轻巧、清晰、会自动保存的私人备忘录。">
+  <title>留白 · 备忘录</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%232331a8'/%3E%3Cpath d='M17 15h30v34H17z' fill='%23f7f5ee'/%3E%3Cpath d='M23 24h18M23 31h18M23 38h11' stroke='%23c8ff35' stroke-width='4'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #19224f;
+      --blue: #2331a8;
+      --blue-deep: #121953;
+      --paper: #f8f7f1;
+      --white: #ffffff;
+      --line: #c9cbd8;
+      --muted: #6f748d;
+      --acid: #c9ff36;
+      --coral: #ff6e5f;
+      --shadow: 8px 8px 0 #131a5a;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { min-height: 100%; }
+
+    body {
+      margin: 0;
+      min-width: 320px;
+      background:
+        radial-gradient(circle at 13% 15%, rgba(201,255,54,.35) 0 2px, transparent 3px),
+        linear-gradient(135deg, #eef0ff 0%, #f8f7f1 56%, #fff1ee 100%);
+      background-size: 32px 32px, auto;
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 16px;
+    }
+
+    button, input, textarea { font: inherit; }
+    button { color: inherit; }
+
+    .app {
+      width: min(1180px, calc(100% - 40px));
+      min-height: calc(100vh - 48px);
+      margin: 24px auto;
+      display: grid;
+      grid-template-columns: 340px minmax(0, 1fr);
+      border: 2px solid var(--blue-deep);
+      background: var(--paper);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .rail {
+      position: relative;
+      display: flex;
+      min-height: 0;
+      flex-direction: column;
+      background: var(--blue);
+      color: white;
+      border-right: 2px solid var(--blue-deep);
+    }
+
+    .rail::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      right: 16px;
+      width: 10px;
+      height: 72px;
+      background: var(--acid);
+      border: 2px solid var(--blue-deep);
+      border-top: 0;
+    }
+
+    .brand {
+      padding: 28px 30px 22px;
+      border-bottom: 1px solid rgba(255,255,255,.25);
+    }
+
+    .brand-mark {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: .82rem;
+      font-weight: 800;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+
+    .brand-mark::before {
+      content: "";
+      width: 11px;
+      height: 11px;
+      background: var(--acid);
+      border: 2px solid var(--blue-deep);
+      transform: rotate(8deg);
+    }
+
+    .brand h1 {
+      margin: 28px 0 6px;
+      font-family: Georgia, "Songti SC", "SimSun", serif;
+      font-size: clamp(2.2rem, 4vw, 3.3rem);
+      font-weight: 700;
+      line-height: .96;
+      letter-spacing: -.06em;
+    }
+
+    .today { margin: 0; color: #daddff; font-size: .9rem; }
+
+    .rail-actions { padding: 22px 24px 14px; }
+
+    .new-note {
+      width: 100%;
+      min-height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      border: 2px solid var(--blue-deep);
+      background: var(--acid);
+      box-shadow: 4px 4px 0 var(--blue-deep);
+      font-weight: 850;
+      cursor: pointer;
+      transition: transform .15s ease, box-shadow .15s ease;
+    }
+
+    .new-note:hover { transform: translate(-1px, -1px); box-shadow: 6px 6px 0 var(--blue-deep); }
+    .new-note:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--blue-deep); }
+
+    .plus {
+      width: 25px;
+      height: 25px;
+      display: grid;
+      place-items: center;
+      border: 2px solid currentColor;
+      border-radius: 50%;
+      font-size: 1.25rem;
+      line-height: 1;
+    }
+
+    .notes-label {
+      display: flex;
+      justify-content: space-between;
+      padding: 10px 26px 8px;
+      color: #cfd3ff;
+      font-size: .78rem;
+      font-weight: 800;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .notes-list {
+      min-height: 160px;
+      overflow-y: auto;
+      padding: 0 16px 24px;
+      scrollbar-width: thin;
+      scrollbar-color: #7b84dc transparent;
+    }
+
+    .note-card {
+      position: relative;
+      width: 100%;
+      margin: 6px 0;
+      padding: 15px 16px 14px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: white;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .note-card:hover { background: rgba(255,255,255,.09); }
+
+    .note-card.active {
+      background: var(--white);
+      color: var(--ink);
+      border-color: var(--blue-deep);
+      box-shadow: 4px 4px 0 var(--blue-deep);
+    }
+
+    .note-card.active::before {
+      content: "";
+      position: absolute;
+      left: -8px;
+      top: 14px;
+      width: 12px;
+      height: 24px;
+      background: var(--coral);
+      border: 1px solid var(--blue-deep);
+    }
+
+    .note-title {
+      display: block;
+      overflow: hidden;
+      margin-bottom: 6px;
+      font-weight: 780;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .note-preview {
+      display: block;
+      overflow: hidden;
+      color: #cfd3ff;
+      font-size: .84rem;
+      line-height: 1.45;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .active .note-preview { color: var(--muted); }
+    .pin-dot { color: var(--acid); margin-right: 6px; }
+    .active .pin-dot { color: var(--coral); }
+
+    .editor {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      background:
+        linear-gradient(to bottom, transparent 0, transparent 39px, rgba(35,49,168,.08) 40px);
+      background-size: 100% 40px;
+    }
+
+    .editor-toolbar {
+      min-height: 74px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 14px 30px;
+      border-bottom: 2px solid var(--blue-deep);
+      background: rgba(248,247,241,.92);
+      backdrop-filter: blur(12px);
+    }
+
+    .status-group { min-width: 0; }
+
+    .save-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 3px;
+      color: var(--blue);
+      font-size: .78rem;
+      font-weight: 850;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+
+    .save-status::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      background: var(--acid);
+      border: 1px solid var(--blue-deep);
+      border-radius: 50%;
+    }
+
+    .updated-at { margin: 0; color: var(--muted); font-size: .82rem; }
+
+    .toolbar-buttons { display: flex; gap: 8px; }
+
+    .icon-button {
+      width: 42px;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      border: 1.5px solid var(--blue-deep);
+      background: var(--white);
+      cursor: pointer;
+      transition: background .15s ease, transform .15s ease;
+    }
+
+    .icon-button:hover { background: #edf0ff; transform: translateY(-2px); }
+    .icon-button.pinned { background: var(--acid); }
+    .icon-button.danger:hover { background: #ffe1dc; color: #ad2518; }
+    .icon-button svg { width: 19px; height: 19px; stroke-width: 1.8; }
+
+    .back-button { display: none; }
+
+    .paper {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      padding: clamp(32px, 6vw, 78px) clamp(26px, 7vw, 92px) 28px;
+    }
+
+    .title-input {
+      width: 100%;
+      padding: 0 0 22px;
+      border: 0;
+      border-bottom: 5px solid var(--acid);
+      outline: 0;
+      background: transparent;
+      color: var(--blue-deep);
+      font-family: Georgia, "Songti SC", "SimSun", serif;
+      font-size: clamp(2.3rem, 6vw, 5.4rem);
+      font-weight: 700;
+      line-height: 1.04;
+      letter-spacing: -.055em;
+    }
+
+    .title-input::placeholder { color: #a8abc0; }
+
+    .content-input {
+      width: 100%;
+      min-height: 340px;
+      flex: 1;
+      resize: none;
+      padding: 26px 0;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      color: var(--ink);
+      font-size: 1.08rem;
+      line-height: 2.15;
+    }
+
+    .content-input::placeholder { color: #a8abc0; }
+
+    .paper-footer {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: .8rem;
+    }
+
+    .local-mark { display: flex; align-items: center; gap: 6px; }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 28px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      padding: 12px 14px 12px 18px;
+      border: 2px solid var(--blue-deep);
+      background: var(--white);
+      box-shadow: 5px 5px 0 var(--blue-deep);
+      transform: translate(-50%, 130px);
+      transition: transform .25s ease;
+    }
+
+    .toast.show { transform: translate(-50%, 0); }
+    .toast button { border: 0; background: var(--acid); padding: 7px 11px; font-weight: 800; cursor: pointer; }
+
+    :focus-visible { outline: 3px solid var(--coral); outline-offset: 3px; }
+
+    @media (max-width: 760px) {
+      .app {
+        width: 100%;
+        min-height: 100vh;
+        margin: 0;
+        border: 0;
+        box-shadow: none;
+        grid-template-columns: 1fr;
+      }
+
+      .rail { min-height: 100vh; border: 0; }
+      .rail::after { right: 24px; }
+      .brand { padding: 30px 26px 24px; }
+      .brand h1 { margin-top: 42px; font-size: 4rem; }
+      .notes-list { flex: 1; }
+      .editor { display: none; min-height: 100vh; }
+      .app.editing .rail { display: none; }
+      .app.editing .editor { display: flex; }
+      .back-button { display: grid; }
+      .editor-toolbar { padding: 12px 16px; }
+      .toolbar-buttons { gap: 6px; }
+      .paper { padding: 40px 24px 22px; }
+      .title-input { font-size: 2.7rem; }
+      .content-input { font-size: 1rem; line-height: 1.9; }
+      .updated-at { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app" id="app">
+    <aside class="rail" aria-label="备忘录列表">
+      <header class="brand">
+        <div class="brand-mark">private notes</div>
+        <h1>留白。</h1>
+        <p class="today" id="today"></p>
+      </header>
+
+      <div class="rail-actions">
+        <button class="new-note" id="newNote" type="button">
+          <span>写一条新的</span><span class="plus" aria-hidden="true">+</span>
+        </button>
+      </div>
+
+      <div class="notes-label"><span>所有记录</span><span id="noteCount">0</span></div>
+      <div class="notes-list" id="notesList"></div>
+    </aside>
+
+    <section class="editor" aria-label="备忘录编辑器">
+      <div class="editor-toolbar">
+        <button class="icon-button back-button" id="backButton" type="button" aria-label="返回记录列表" title="返回记录列表">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <div class="status-group">
+          <p class="save-status" id="saveStatus">已自动保存</p>
+          <p class="updated-at" id="updatedAt"></p>
+        </div>
+        <div class="toolbar-buttons">
+          <button class="icon-button" id="pinButton" type="button" aria-label="置顶这条记录" title="置顶">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="m12 17-4 4v-6L3 10l5-1V4l-2-2h12l-2 2v5l5 1-5 5v6l-4-4Z"/></svg>
+          </button>
+          <button class="icon-button danger" id="deleteButton" type="button" aria-label="删除这条记录" title="删除">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M3 6h18M8 6V3h8v3m3 0-1 15H6L5 6m5 4v7m4-7v7"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="paper">
+        <input class="title-input" id="titleInput" maxlength="80" autocomplete="off" aria-label="记录标题" placeholder="无题">
+        <textarea class="content-input" id="contentInput" maxlength="12000" aria-label="记录内容" placeholder="从这里开始写……"></textarea>
+        <footer class="paper-footer">
+          <span class="local-mark">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M8 11V7a4 4 0 0 1 8 0v4m-9 0h10v9H7z"/></svg>
+            仅保存在这台设备
+          </span>
+          <span id="charCount">0 字</span>
+        </footer>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite">
+    <span>记录已删除</span><button id="undoButton" type="button">撤销</button>
+  </div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = 'liubai-memo-v1';
+      const app = document.querySelector('#app');
+      const notesList = document.querySelector('#notesList');
+      const noteCount = document.querySelector('#noteCount');
+      const titleInput = document.querySelector('#titleInput');
+      const contentInput = document.querySelector('#contentInput');
+      const updatedAt = document.querySelector('#updatedAt');
+      const saveStatus = document.querySelector('#saveStatus');
+      const charCount = document.querySelector('#charCount');
+      const pinButton = document.querySelector('#pinButton');
+      const toast = document.querySelector('#toast');
+      let saveTimer;
+      let toastTimer;
+      let deletedNote = null;
+
+      const now = Date.now();
+      const seedNotes = [
+        {
+          id: crypto.randomUUID(),
+          title: '今天要记住的事',
+          content: '给植物浇水\n回复那封邮件\n下班后走一条没走过的路',
+          pinned: true,
+          createdAt: now - 3600000,
+          updatedAt: now - 600000
+        },
+        {
+          id: crypto.randomUUID(),
+          title: '灵感片段',
+          content: '好想法往往不是更复杂，而是让人一眼就明白。',
+          pinned: false,
+          createdAt: now - 86400000,
+          updatedAt: now - 86400000
+        }
+      ];
+
+      let state = loadState();
+
+      function loadState() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+          if (saved?.notes?.length) return saved;
+        } catch (_) {}
+        return { notes: seedNotes, activeId: seedNotes[0].id };
+      }
+
+      function persist() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      }
+
+      function activeNote() {
+        return state.notes.find(note => note.id === state.activeId) || state.notes[0];
+      }
+
+      function sortedNotes() {
+        return [...state.notes].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt);
+      }
+
+      function escapeHtml(value) {
+        return String(value).replace(/[&<>'"]/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', "'":'&#39;', '"':'&quot;' })[char]);
+      }
+
+      function formatDate(timestamp, long = false) {
+        const date = new Date(timestamp);
+        if (long) return new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' }).format(date);
+        return new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(date);
+      }
+
+      function noteTitle(note) {
+        return note.title.trim() || '无题';
+      }
+
+      function renderList() {
+        notesList.innerHTML = sortedNotes().map(note => `
+          <button class="note-card ${note.id === state.activeId ? 'active' : ''}" type="button" data-note-id="${note.id}" aria-label="打开记录：${escapeHtml(noteTitle(note))}">
+            <span class="note-title">${note.pinned ? '<span class="pin-dot" aria-label="已置顶">●</span>' : ''}${escapeHtml(noteTitle(note))}</span>
+            <span class="note-preview">${escapeHtml(note.content.trim().replace(/\s+/g, ' ') || '空白记录')}</span>
+          </button>
+        `).join('');
+        noteCount.textContent = String(state.notes.length).padStart(2, '0');
+      }
+
+      function renderEditor() {
+        const note = activeNote();
+        if (!note) return;
+        titleInput.value = note.title;
+        contentInput.value = note.content;
+        updatedAt.textContent = `上次编辑 ${formatDate(note.updatedAt)}`;
+        charCount.textContent = `${note.content.replace(/\s/g, '').length} 字`;
+        pinButton.classList.toggle('pinned', note.pinned);
+        pinButton.setAttribute('aria-label', note.pinned ? '取消置顶这条记录' : '置顶这条记录');
+        pinButton.title = note.pinned ? '取消置顶' : '置顶';
+      }
+
+      function render() {
+        renderList();
+        renderEditor();
+      }
+
+      function createNote(prefill = {}) {
+        const timestamp = Date.now();
+        const note = {
+          id: crypto.randomUUID(),
+          title: typeof prefill.title === 'string' ? prefill.title.slice(0, 80) : '',
+          content: typeof prefill.content === 'string' ? prefill.content.slice(0, 12000) : '',
+          pinned: Boolean(prefill.pinned),
+          createdAt: timestamp,
+          updatedAt: timestamp
+        };
+        state.notes.push(note);
+        state.activeId = note.id;
+        persist();
+        render();
+        app.classList.add('editing');
+        titleInput.focus();
+        return note;
+      }
+
+      function updateActiveNote(changes = {}) {
+        const note = activeNote();
+        if (!note) throw new Error('找不到当前记录');
+        if (typeof changes.title === 'string') note.title = changes.title.slice(0, 80);
+        if (typeof changes.content === 'string') note.content = changes.content.slice(0, 12000);
+        if (typeof changes.pinned === 'boolean') note.pinned = changes.pinned;
+        note.updatedAt = Date.now();
+        persist();
+        render();
+        return note;
+      }
+
+      function handleInput() {
+        const note = activeNote();
+        if (!note) return;
+        note.title = titleInput.value;
+        note.content = contentInput.value;
+        note.updatedAt = Date.now();
+        charCount.textContent = `${note.content.replace(/\s/g, '').length} 字`;
+        saveStatus.textContent = '正在保存';
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => {
+          persist();
+          renderList();
+          updatedAt.textContent = `上次编辑 ${formatDate(note.updatedAt)}`;
+          saveStatus.textContent = '已自动保存';
+        }, 240);
+      }
+
+      function deleteActiveNote(showUndo = true) {
+        const index = state.notes.findIndex(note => note.id === state.activeId);
+        if (index < 0) throw new Error('找不到要删除的记录');
+        deletedNote = { note: state.notes[index], index };
+        state.notes.splice(index, 1);
+        if (!state.notes.length) {
+          const blank = {
+            id: crypto.randomUUID(), title: '', content: '', pinned: false,
+            createdAt: Date.now(), updatedAt: Date.now()
+          };
+          state.notes.push(blank);
+        }
+        state.activeId = sortedNotes()[0].id;
+        persist();
+        render();
+        if (showUndo) {
+          toast.classList.add('show');
+          clearTimeout(toastTimer);
+          toastTimer = setTimeout(() => toast.classList.remove('show'), 5000);
+        }
+        return deletedNote.note;
+      }
+
+      document.querySelector('#today').textContent = formatDate(Date.now(), true);
+      document.querySelector('#newNote').addEventListener('click', () => createNote());
+      document.querySelector('#backButton').addEventListener('click', () => app.classList.remove('editing'));
+      titleInput.addEventListener('input', handleInput);
+      contentInput.addEventListener('input', handleInput);
+
+      notesList.addEventListener('click', event => {
+        const card = event.target.closest('[data-note-id]');
+        if (!card) return;
+        state.activeId = card.dataset.noteId;
+        persist();
+        render();
+        app.classList.add('editing');
+      });
+
+      pinButton.addEventListener('click', () => {
+        const note = activeNote();
+        updateActiveNote({ pinned: !note.pinned });
+      });
+
+      document.querySelector('#deleteButton').addEventListener('click', () => {
+        deleteActiveNote(true);
+        if (matchMedia('(max-width: 760px)').matches) app.classList.remove('editing');
+      });
+
+      document.querySelector('#undoButton').addEventListener('click', () => {
+        if (!deletedNote) return;
+        const blankOnly = state.notes.length === 1 && !state.notes[0].title && !state.notes[0].content;
+        if (blankOnly) state.notes = [];
+        state.notes.splice(Math.min(deletedNote.index, state.notes.length), 0, deletedNote.note);
+        state.activeId = deletedNote.note.id;
+        deletedNote = null;
+        persist();
+        render();
+        toast.classList.remove('show');
+      });
+
+      async function registerWebMcpTools() {
+        const context = document.modelContext;
+        if (!context?.registerTool) return;
+        const toolDefinitions = [
+          {
+            name: 'list_notes',
+            title: '列出备忘录',
+            description: '读取当前设备中所有备忘录的标题、更新时间和置顶状态。',
+            inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+            annotations: { readOnlyHint: true, untrustedContentHint: true },
+            execute() {
+              return { notes: sortedNotes().map(note => ({ id: note.id, title: noteTitle(note), updatedAt: note.updatedAt, pinned: note.pinned })) };
+            }
+          },
+          {
+            name: 'create_note',
+            title: '新建备忘录',
+            description: '创建一条新备忘录，并在页面中打开它。',
+            inputSchema: {
+              type: 'object',
+              properties: {
+                title: { type: 'string', maxLength: 80 },
+                content: { type: 'string', maxLength: 12000 },
+                pinned: { type: 'boolean' }
+              },
+              additionalProperties: false
+            },
+            annotations: { readOnlyHint: false, untrustedContentHint: false },
+            execute(input) {
+              if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('输入必须是对象');
+              const note = createNote(input);
+              return { id: note.id, title: noteTitle(note), created: true };
+            }
+          },
+          {
+            name: 'update_active_note',
+            title: '更新当前备忘录',
+            description: '修改页面当前打开的备忘录标题、内容或置顶状态。',
+            inputSchema: {
+              type: 'object',
+              properties: {
+                title: { type: 'string', maxLength: 80 },
+                content: { type: 'string', maxLength: 12000 },
+                pinned: { type: 'boolean' }
+              },
+              minProperties: 1,
+              additionalProperties: false
+            },
+            annotations: { readOnlyHint: false, untrustedContentHint: false },
+            execute(input) {
+              if (!input || typeof input !== 'object' || Array.isArray(input) || !Object.keys(input).length) throw new Error('至少提供一项修改');
+              const note = updateActiveNote(input);
+              return { id: note.id, title: noteTitle(note), updated: true };
+            }
+          },
+          {
+            name: 'delete_active_note',
+            title: '删除当前备忘录',
+            description: '删除页面当前打开的备忘录。',
+            inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+            annotations: { readOnlyHint: false, untrustedContentHint: false },
+            execute() {
+              const note = deleteActiveNote(false);
+              return { id: note.id, title: noteTitle(note), deleted: true };
+            }
+          }
+        ];
+
+        const lifecycle = new AbortController();
+        for (const tool of toolDefinitions) {
+          try {
+            await Promise.resolve(context.registerTool(tool, { signal: lifecycle.signal }));
+          } catch (error) {
+            console.warn(`WebMCP tool ${tool.name} could not be registered`, error);
+          }
+        }
+      }
+
+      render();
+      persist();
+      registerWebMcpTools();
+    })();
+  </script>
+</body>
+</html>
