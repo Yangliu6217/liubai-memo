@@ -413,11 +413,28 @@
     .note-tag { padding: 2px 7px; border: 1px solid currentColor; color: #e0e2ff; font-size: .75rem; line-height: 1.4; }
     .active .note-tag { color: var(--blue); background: #f0f2ff; border-color: #c6cbea; }
     .empty-list { padding: 24px 14px; color: #d2d6ff; font-size: .92rem; line-height: 1.6; }
-    .rail-footer { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 20px 18px; margin-top: auto; border-top: 1px solid rgba(255,255,255,.2); }
-    .rail-tool { flex: 1 1 calc(50% - 6px); min-height: 38px; padding: 6px 8px; border: 1px solid rgba(255,255,255,.35); background: transparent; color: white; font-size: .82rem; cursor: pointer; }
-    .rail-tool:hover { background: rgba(255,255,255,.12); border-color: var(--acid); }
-    .rail-tool svg { width: 15px; height: 15px; vertical-align: -3px; margin-right: 5px; }
-    .shortcut-hint { flex-basis: 100%; padding: 3px 2px 0; color: #cfd3ff; font-size: .78rem; }
+    .rail-footer { position: relative; display: flex; justify-content: flex-end; padding: 7px 18px 12px; margin-top: auto; }
+    .more-button { width: 36px; height: 36px; padding: 0 0 5px; border: 1px solid rgba(255,255,255,.38); border-radius: 50%; background: transparent; color: #e0e2ff; font-size: 1.45rem; line-height: 1; cursor: pointer; }
+    .more-button:hover, .more-button[aria-expanded="true"] { border-color: var(--acid); background: rgba(255,255,255,.12); color: white; }
+    .tools-panel { position: absolute; z-index: 12; right: 14px; bottom: 60px; width: min(292px,calc(100vw - 28px)); max-height: min(76vh,680px); overflow-y: auto; padding: 14px; border: 2px solid var(--blue-deep); background: var(--paper); color: var(--ink); box-shadow: 6px 6px 0 var(--blue-deep); }
+    .tools-panel[hidden] { display: none !important; }
+    .tools-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; color: var(--blue); font-size: .82rem; font-weight: 850; letter-spacing: .1em; text-transform: uppercase; }
+    .tools-close { width: 30px; height: 30px; border: 1px solid var(--line); background: transparent; color: var(--ink); font-size: 1.15rem; cursor: pointer; }
+    .tools-panel .search-wrap { position: relative; padding: 0; margin-bottom: 9px; }
+    .tools-panel .search-wrap svg { left: 11px; top: 10px; color: var(--muted); }
+    .tools-panel .search-input { min-height: 38px; padding-left: 36px; border-color: var(--line); background: var(--white); color: var(--ink); font-size: .92rem; }
+    .tools-panel .search-input::placeholder { color: var(--muted); }
+    .tools-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+    .tools-nav .view-tab { padding: 8px 7px; border-color: var(--line); color: var(--muted); font-size: .85rem; }
+    .tools-nav .view-tab[aria-selected="true"] { border-color: var(--blue); background: #edf0ff; color: var(--blue-deep); }
+    .menu-action { width: 100%; min-height: 40px; display: flex; align-items: center; gap: 8px; padding: 7px 9px; border: 1px solid transparent; background: transparent; color: var(--ink); text-align: left; font-size: .9rem; cursor: pointer; }
+    .menu-action:hover { border-color: var(--line); background: rgba(35,49,168,.06); }
+    .menu-action svg { width: 17px; height: 17px; flex: 0 0 auto; color: var(--blue); }
+    .menu-action span { min-width: 0; }
+    .menu-action .menu-state { margin-left: auto; color: var(--muted); font-size: .8rem; }
+    .tools-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin: 4px 0; }
+    .tools-divider { height: 1px; margin: 7px 0; background: var(--line); }
+    .shortcut-hint { padding: 7px 9px 1px; color: var(--muted); font-size: .78rem; }
     .tag-field { display: flex; align-items: center; gap: 10px; padding: 17px 0 4px; border-bottom: 1px solid var(--line); }
     .tag-label { color: var(--muted); font-size: .82rem; white-space: nowrap; }
     .tag-input { min-width: 0; flex: 1; padding: 4px 0; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: .9rem; }
@@ -425,6 +442,7 @@
     .tag-chip { padding: 3px 8px; border: 1px solid #aeb4d4; background: #edf0ff; color: var(--blue-deep); font-size: .8rem; }
     .tag-field { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; }
     .tag-field .tag-chips { grid-column: 2; margin-top: 0; }
+    .tag-field[hidden] { display: none !important; }
     .mode-button { width: auto; min-width: 42px; padding: 0 10px; display: flex; gap: 6px; font-size: .8rem; }
     .checklist-panel { flex: 1; padding: 26px 0; }
     .checklist-items { display: grid; gap: 8px; }
@@ -467,6 +485,11 @@
     .dark-theme .title-input, .dark-theme .check-text { color: var(--ink); }
     .dark-theme .title-input::placeholder, .dark-theme .content-input::placeholder { color: #7880b0; }
     .dark-theme .icon-button, .dark-theme .view-tab[aria-selected="true"] { background: #252c5e; color: var(--ink); }
+    .dark-theme .tools-panel { background: #151a3e; color: var(--ink); }
+    .dark-theme .tools-nav .view-tab[aria-selected="true"] { background: #252c5e; color: var(--ink); }
+    .dark-theme .menu-action:hover { background: rgba(255,255,255,.06); }
+    .dark-theme .tools-panel .search-input { background: #202653; color: var(--ink); }
+    .dark-theme .tools-heading { color: #d5dbff; }
     .dark-theme .tag-chip, .dark-theme .active .note-tag { background: #252c5e; color: #dce1ff; border-color: #59639b; }
     .dark-theme .note-card.active { background: #202653; color: var(--ink); }
     .dark-theme .lock-screen { background: linear-gradient(135deg,#0d123d,#171a36 60%,#2a1928); }
@@ -495,31 +518,34 @@
         </button>
       </div>
 
-      <div class="view-switcher" role="tablist" aria-label="记录视图">
-        <button class="view-tab" id="notesView" type="button" role="tab" aria-selected="true">全部 <span id="noteCount">0</span></button>
-        <button class="view-tab" id="trashView" type="button" role="tab" aria-selected="false">最近删除 <span id="trashCount">0</span></button>
-      </div>
-      <div class="search-wrap">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
-        <input class="search-input" id="searchInput" type="search" aria-label="搜索备忘录" placeholder="搜索记录或标签">
-      </div>
       <div class="notes-label"><span id="listHeading">所有记录</span><span id="viewCount">00</span></div>
       <div class="notes-list" id="notesList"></div>
       <footer class="rail-footer" aria-label="备忘录工具">
-        <button class="rail-tool" id="exportButton" type="button" title="导出备份">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>导出备份
-        </button>
-        <button class="rail-tool" id="importButton" type="button" title="导入备份">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M5 15v6h14v-6"/></svg>导入备份
-        </button>
-        <button class="rail-tool" id="themeButton" type="button" title="切换深色主题">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.5 8.5 0 1 0 20.5 15.5Z"/></svg><span id="themeLabel">深色主题</span>
-        </button>
-        <button class="rail-tool" id="lockButton" type="button" title="设置本机密码锁">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M8 11V7a4 4 0 0 1 8 0v4m-9 0h10v9H7z"/></svg><span id="lockLabel">隐私锁</span>
-        </button>
+        <div class="tools-panel" id="toolsPanel" role="dialog" aria-label="备忘录工具" hidden>
+          <div class="tools-heading"><span>更多</span><button class="tools-close" id="closeTools" type="button" aria-label="关闭工具菜单">×</button></div>
+          <div class="search-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
+            <input class="search-input" id="searchInput" type="search" aria-label="搜索备忘录" placeholder="搜索记录或标签">
+          </div>
+          <div class="tools-nav" role="tablist" aria-label="记录视图">
+            <button class="view-tab" id="notesView" type="button" role="tab" aria-selected="true">全部 <span id="noteCount">0</span></button>
+            <button class="view-tab" id="trashView" type="button" role="tab" aria-selected="false">最近删除 <span id="trashCount">0</span></button>
+          </div>
+          <button class="menu-action" id="tagMenuButton" type="button"><span>显示标签</span><span class="menu-state">标签</span></button>
+          <button class="menu-action" id="modeButton" type="button" title="切换清单模式">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="m4 6 2 2 4-4M4 13l2 2 4-4m4-5h6m-6 7h6m-6 7h6"/></svg><span>清单</span>
+          </button>
+          <div class="tools-divider"></div>
+          <div class="tools-pair">
+            <button class="menu-action" id="exportButton" type="button" title="导出备份"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>导出备份</button>
+            <button class="menu-action" id="importButton" type="button" title="导入备份"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M5 15v6h14v-6"/></svg>导入备份</button>
+          </div>
+          <button class="menu-action" id="themeButton" type="button" title="切换深色主题"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.5 8.5 0 1 0 20.5 15.5Z"/></svg><span id="themeLabel">深色主题</span></button>
+          <button class="menu-action" id="lockButton" type="button" title="设置本机密码锁"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M8 11V7a4 4 0 0 1 8 0v4m-9 0h10v9H7z"/></svg><span id="lockLabel">隐私锁</span></button>
+          <div class="shortcut-hint">Ctrl / ⌘ + N 新建 · Ctrl / ⌘ + S 保存 · Esc 返回</div>
+        </div>
+        <button class="more-button" id="toolsButton" type="button" aria-label="更多功能" aria-haspopup="dialog" aria-expanded="false" title="更多功能">⋯</button>
         <input id="importInput" type="file" accept="application/json,.json" hidden>
-        <span class="shortcut-hint">快捷键：Ctrl / ⌘ + N 新建 · Ctrl / ⌘ + S 保存</span>
       </footer>
     </aside>
 
@@ -533,9 +559,6 @@
           <p class="updated-at" id="updatedAt"></p>
         </div>
         <div class="toolbar-buttons">
-          <button class="icon-button mode-button" id="modeButton" type="button" title="切换清单模式">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="m4 6 2 2 4-4M4 13l2 2 4-4m4-5h6m-6 7h6m-6 7h6"/></svg><span>清单</span>
-          </button>
           <button class="icon-button" id="pinButton" type="button" aria-label="置顶这条记录" title="置顶">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="m12 17-4 4v-6L3 10l5-1V4l-2-2h12l-2 2v5l5 1-5 5v6l-4-4Z"/></svg>
           </button>
@@ -549,7 +572,7 @@
 
       <div class="paper">
         <input class="title-input" id="titleInput" maxlength="80" autocomplete="off" aria-label="记录标题" placeholder="无题">
-        <div class="tag-field" id="tagField"><span class="tag-label">标签</span><input class="tag-input" id="tagInput" maxlength="240" aria-label="记录标签，用逗号分隔" placeholder="用逗号分隔，例如：工作、灵感"><span class="tag-chips" id="tagChips"></span></div>
+        <div class="tag-field" id="tagField" hidden><span class="tag-label">标签</span><input class="tag-input" id="tagInput" maxlength="240" aria-label="记录标签，用逗号分隔" placeholder="用逗号分隔，例如：工作、灵感"><span class="tag-chips" id="tagChips"></span></div>
         <textarea class="content-input" id="contentInput" maxlength="12000" aria-label="记录内容" placeholder="从这里开始写……"></textarea>
         <div class="checklist-panel" id="checklistPanel" hidden>
           <div class="checklist-items" id="checklistItems"></div>
@@ -747,6 +770,7 @@
       }
 
       function deleteActiveNote(showUndo = true) {
+        tagsVisible = false;
         const index = state.notes.findIndex(note => note.id === state.activeId);
         if (index < 0) throw new Error('找不到要删除的记录');
         deletedNote = { note: state.notes[index], index };
@@ -772,12 +796,21 @@
       document.querySelector('#today').textContent = formatDate(Date.now(), true);
       document.querySelector('#newNote').addEventListener('click', () => createNote());
       document.querySelector('#backButton').addEventListener('click', () => app.classList.remove('editing'));
+      document.querySelector('#toolsButton').addEventListener('click', toggleToolsMenu);
+      document.querySelector('#closeTools').addEventListener('click', closeToolsMenu);
+      document.addEventListener('pointerdown', event => {
+        const panel = document.querySelector('#toolsPanel');
+        if (panel.hidden || panel.contains(event.target) || document.querySelector('#toolsButton').contains(event.target)) return;
+        closeToolsMenu();
+      });
       titleInput.addEventListener('input', handleInput);
       contentInput.addEventListener('input', handleInput);
 
       notesList.addEventListener('click', event => {
         const card = event.target.closest('[data-note-id]');
         if (!card) return;
+        tagsVisible = false;
+        closeToolsMenu();
         state.activeId = card.dataset.noteId;
         persist();
         render();
@@ -910,6 +943,7 @@
       const decoder = new TextDecoder();
       let state = null;
       let currentView = 'notes';
+      let tagsVisible = false;
       let secureKey = null;
       let secureSalt = null;
       let saveTimer = 0;
@@ -1088,13 +1122,12 @@
           <button class="note-card ${note.id === state.activeId ? 'active' : ''}" type="button" data-note-id="${escapeHtml(note.id)}" aria-label="打开记录：${escapeHtml(noteTitle(note))}">
             <span class="note-title">${currentView === 'notes' && note.pinned ? '<span class="pin-dot" aria-hidden="true">●</span>' : ''}${escapeHtml(noteTitle(note))}</span>
             <span class="note-preview">${escapeHtml((currentView === 'trash' ? `已删除 ${formatDate(note.deletedAt)}` : note.mode === 'checklist' ? `${note.checklist.filter(item => item.done).length}/${note.checklist.length} 项已完成` : note.content.trim().replace(/\s+/g, ' ')) || '空白记录')}</span>
-            ${note.tags?.length ? `<span class="note-tags">${note.tags.slice(0,3).map(tag => `<span class="note-tag">${escapeHtml(tag)}</span>`).join('')}</span>` : ''}
           </button>
         `).join('') : `<div class="empty-list">${currentView === 'trash' ? '最近删除里还没有记录。' : document.querySelector('#searchInput').value ? '没有找到匹配的记录。' : '还没有记录，写下第一条吧。'}</div>`;
         document.querySelector('#noteCount').textContent = String(state.notes.length).padStart(2, '0');
         document.querySelector('#trashCount').textContent = String(state.trash.length).padStart(2, '0');
         document.querySelector('#viewCount').textContent = String(rows.length).padStart(2, '0');
-        document.querySelector('#listHeading').textContent = currentView === 'trash' ? '最近删除 · 30 天后清除' : '所有记录';
+        document.querySelector('#listHeading').textContent = currentView === 'trash' ? '最近删除' : '所有记录';
         document.querySelector('#notesView').setAttribute('aria-selected', String(currentView === 'notes'));
         document.querySelector('#trashView').setAttribute('aria-selected', String(currentView === 'trash'));
       }
@@ -1117,6 +1150,9 @@
         editor.classList.toggle('in-trash', currentView === 'trash');
         editor.classList.toggle('paper-empty', !note);
         emptyPaper.hidden = Boolean(note);
+        const tagMenuButton = document.querySelector('#tagMenuButton');
+        tagMenuButton.disabled = !note || currentView === 'trash';
+        tagMenuButton.querySelector('span').textContent = tagsVisible ? '隐藏标签' : '显示标签';
         for (const control of [titleInput, contentInput, tagInput, document.querySelector('#modeButton'), document.querySelector('#pinButton'), document.querySelector('#deleteButton')]) control.disabled = !note || currentView === 'trash';
         document.querySelector('#restoreButton').disabled = !note;
         document.querySelector('#purgeButton').disabled = !note;
@@ -1129,6 +1165,7 @@
         }
         titleInput.value = note.title;
         contentInput.value = note.content;
+        document.querySelector('#tagField').hidden = !tagsVisible || currentView === 'trash';
         tagInput.value = note.tags.join('，');
         contentInput.hidden = note.mode === 'checklist';
         checklistPanel.hidden = note.mode !== 'checklist';
@@ -1149,6 +1186,7 @@
         pinButton.title = note.pinned ? '取消置顶' : '置顶';
         document.querySelector('#modeButton').querySelector('span').textContent = note.mode === 'checklist' ? '文本' : '清单';
         document.querySelector('#modeButton').title = note.mode === 'checklist' ? '切换为文本模式' : '切换为清单模式';
+        document.querySelector('#modeButton').disabled = currentView === 'trash';
         document.querySelector('#deleteButton').title = '移到最近删除';
         document.querySelector('#deleteButton').setAttribute('aria-label', '移到最近删除');
       }
@@ -1165,6 +1203,18 @@
         renderTheme(); renderList(); renderEditor();
       }
 
+      function closeToolsMenu() {
+        document.querySelector('#toolsPanel').hidden = true;
+        document.querySelector('#toolsButton').setAttribute('aria-expanded', 'false');
+      }
+
+      function toggleToolsMenu() {
+        const panel = document.querySelector('#toolsPanel');
+        const open = panel.hidden;
+        panel.hidden = !open;
+        document.querySelector('#toolsButton').setAttribute('aria-expanded', String(open));
+      }
+
       function showToast(message, undo = false) {
         document.querySelector('#toastMessage').textContent = message;
         document.querySelector('#undoButton').hidden = !undo;
@@ -1175,6 +1225,8 @@
 
       function openNotesView() {
         currentView = 'notes';
+        tagsVisible = false;
+        closeToolsMenu();
         app.classList.remove('editing');
         if (!state.notes.some(note => note.id === state.activeId)) state.activeId = state.notes[0]?.id || '';
         render();
@@ -1186,6 +1238,8 @@
         state.notes.push(note);
         state.activeId = note.id;
         currentView = 'notes';
+        tagsVisible = false;
+        closeToolsMenu();
         render();
         app.classList.add('editing');
         persist().catch(() => {});
@@ -1269,6 +1323,8 @@
 
       function switchView(view) {
         currentView = view;
+        tagsVisible = false;
+        closeToolsMenu();
         const rows = view === 'trash' ? state.trash : state.notes;
         if (!rows.some(note => note.id === state.activeId)) state.activeId = sortedRows(rows)[0]?.id || '';
         document.querySelector('#searchInput').value = '';
@@ -1427,6 +1483,13 @@
       });
       document.querySelector('#notesView').addEventListener('click', () => switchView('notes'));
       document.querySelector('#trashView').addEventListener('click', () => switchView('trash'));
+      document.querySelector('#tagMenuButton').addEventListener('click', () => {
+        if (!activeNote() || currentView === 'trash') return;
+        tagsVisible = !tagsVisible;
+        renderEditor();
+        closeToolsMenu();
+        if (tagsVisible) tagInput.focus();
+      });
       document.querySelector('#searchInput').addEventListener('input', renderList);
       document.querySelector('#pinButton').addEventListener('click', () => { const note=activeNote(); if(note) updateActiveNote({ pinned:!note.pinned }); });
       document.querySelector('#deleteButton').addEventListener('click', () => { deleteActiveNote(true); if(matchMedia('(max-width: 760px)').matches) app.classList.remove('editing'); });
@@ -1443,7 +1506,9 @@
       document.querySelector('#modeButton').addEventListener('click', () => {
         const note=activeNote(); if(!note) return;
         if(note.mode==='text' && !note.checklist.length) note.checklist=note.content.split(/\r?\n/).map(text=>text.trim()).filter(Boolean).map(text=>({id:crypto.randomUUID(),text,done:false}));
+        tagsVisible = false;
         note.mode=note.mode==='text'?'checklist':'text'; note.updatedAt=Date.now(); render(); persist().catch(()=>{});
+        closeToolsMenu();
       });
       document.querySelector('#addChecklistItem').addEventListener('click', addChecklistItem);
       checklistItems.addEventListener('input', updateChecklistTexts);
@@ -1463,14 +1528,14 @@
         note.checklist.splice(Number(row.dataset.checkIndex),1); note.updatedAt=Date.now(); renderChecklist(note); scheduleSave();
       });
       document.querySelector('#exportButton').addEventListener('click', exportBackup);
-      document.querySelector('#importButton').addEventListener('click', () => document.querySelector('#importInput').click());
+      document.querySelector('#importButton').addEventListener('click', () => { closeToolsMenu(); document.querySelector('#importInput').click(); });
       document.querySelector('#importInput').addEventListener('change', async event => {
         try { await importBackup(event.target.files[0]); }
         catch(error) { alert(error.message || '无法导入备份'); }
         event.target.value='';
       });
       document.querySelector('#themeButton').addEventListener('click', applyTheme);
-      document.querySelector('#lockButton').addEventListener('click', () => localStorage.getItem(SECURE_KEY) ? lockApp() : setupLock());
+      document.querySelector('#lockButton').addEventListener('click', () => { closeToolsMenu(); localStorage.getItem(SECURE_KEY) ? lockApp() : setupLock(); });
       document.querySelector('#cancelLock').addEventListener('click', () => document.querySelector('#lockDialog').close());
       document.querySelector('#lockSetupForm').addEventListener('submit', async event => {
         event.preventDefault();
@@ -1503,7 +1568,8 @@
         if(command && event.key.toLowerCase()==='n') { event.preventDefault(); if(state) createNote(); }
         if(command && event.key.toLowerCase()==='s') { event.preventDefault(); if(state) { try { await flushSave(); showToast('已保存'); } catch(_) { showToast('保存失败'); } } }
         if(event.key==='Escape') {
-          if(document.querySelector('#lockDialog').open) document.querySelector('#lockDialog').close();
+          if(!document.querySelector('#toolsPanel').hidden) closeToolsMenu();
+          else if(document.querySelector('#lockDialog').open) document.querySelector('#lockDialog').close();
           else app.classList.remove('editing');
         }
       });
