@@ -380,10 +380,103 @@
       .title-input { font-size: 2.7rem; }
       .content-input { font-size: 1rem; line-height: 1.9; }
       .updated-at { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .mode-button span { display: none; }
     }
 
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+
+    .view-switcher { display: flex; gap: 6px; padding: 4px 24px 10px; }
+    .view-tab {
+      padding: 7px 11px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #cfd3ff;
+      font-size: .9rem;
+      cursor: pointer;
+    }
+    .view-tab[aria-selected="true"] { border-color: var(--blue-deep); background: white; color: var(--blue-deep); font-weight: 800; }
+    .view-tab span { margin-left: 5px; opacity: .72; font-size: .8rem; }
+    .search-wrap { padding: 0 24px 12px; }
+    .search-input {
+      width: 100%; min-height: 42px; padding: 0 12px 0 38px;
+      border: 1px solid rgba(255,255,255,.48); border-radius: 0;
+      background: rgba(12,19,83,.2); color: white; outline: 0;
+    }
+    .search-input::placeholder { color: #d2d6ff; }
+    .search-wrap { position: relative; }
+    .search-wrap svg { position: absolute; left: 36px; top: 11px; width: 18px; height: 18px; pointer-events: none; }
+    .search-input:focus { border-color: var(--acid); box-shadow: 0 0 0 2px rgba(201,255,54,.2); }
+    .notes-label { padding-top: 8px; }
+    .note-tags, .tag-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
+    .note-tag { padding: 2px 7px; border: 1px solid currentColor; color: #e0e2ff; font-size: .75rem; line-height: 1.4; }
+    .active .note-tag { color: var(--blue); background: #f0f2ff; border-color: #c6cbea; }
+    .empty-list { padding: 24px 14px; color: #d2d6ff; font-size: .92rem; line-height: 1.6; }
+    .rail-footer { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 20px 18px; margin-top: auto; border-top: 1px solid rgba(255,255,255,.2); }
+    .rail-tool { flex: 1 1 calc(50% - 6px); min-height: 38px; padding: 6px 8px; border: 1px solid rgba(255,255,255,.35); background: transparent; color: white; font-size: .82rem; cursor: pointer; }
+    .rail-tool:hover { background: rgba(255,255,255,.12); border-color: var(--acid); }
+    .rail-tool svg { width: 15px; height: 15px; vertical-align: -3px; margin-right: 5px; }
+    .shortcut-hint { flex-basis: 100%; padding: 3px 2px 0; color: #cfd3ff; font-size: .78rem; }
+    .tag-field { display: flex; align-items: center; gap: 10px; padding: 17px 0 4px; border-bottom: 1px solid var(--line); }
+    .tag-label { color: var(--muted); font-size: .82rem; white-space: nowrap; }
+    .tag-input { min-width: 0; flex: 1; padding: 4px 0; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: .9rem; }
+    .tag-input::placeholder { color: #a8abc0; }
+    .tag-chip { padding: 3px 8px; border: 1px solid #aeb4d4; background: #edf0ff; color: var(--blue-deep); font-size: .8rem; }
+    .tag-field { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; }
+    .tag-field .tag-chips { grid-column: 2; margin-top: 0; }
+    .mode-button { width: auto; min-width: 42px; padding: 0 10px; display: flex; gap: 6px; font-size: .8rem; }
+    .checklist-panel { flex: 1; padding: 26px 0; }
+    .checklist-items { display: grid; gap: 8px; }
+    .check-row { display: grid; grid-template-columns: 22px minmax(0,1fr) 32px; align-items: center; gap: 10px; min-height: 44px; border-bottom: 1px solid var(--line); }
+    .check-row input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--blue); cursor: pointer; }
+    .check-text { width: 100%; min-width: 0; padding: 8px 0; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 1rem; }
+    .check-row.done .check-text { color: var(--muted); text-decoration: line-through; }
+    .remove-check { border: 0; background: transparent; color: var(--muted); font-size: 1.2rem; cursor: pointer; }
+    .add-check { margin-top: 14px; padding: 8px 0; border: 0; background: transparent; color: var(--blue); font-weight: 750; cursor: pointer; }
+    .empty-paper { flex: 1; display: grid; place-items: center; color: var(--muted); text-align: center; line-height: 1.8; }
+    .editor.paper-empty .title-input, .editor.paper-empty .tag-field, .editor.paper-empty .content-input, .editor.paper-empty .checklist-panel { display: none !important; }
+    .editor.paper-empty #modeButton, .editor.paper-empty #pinButton, .editor.paper-empty #deleteButton, .editor.paper-empty #restoreButton, .editor.paper-empty #purgeButton { display: none !important; }
+    .restore-button { display: none; width: auto; padding: 0 10px; font-size: .82rem; }
+    .editor.in-trash #pinButton, .editor.in-trash #deleteButton, .editor.in-trash #modeButton { display: none; }
+    .editor.in-trash #restoreButton, .editor.in-trash #purgeButton { display: flex; }
+    .editor.in-trash .title-input, .editor.in-trash .content-input, .editor.in-trash .tag-input, .editor.in-trash .check-text { color: var(--muted); }
+    .lock-screen[hidden], .checklist-panel[hidden], .empty-paper[hidden] { display: none !important; }
+    body.locked .app, body.locked .toast { display: none; }
+    .lock-screen { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: linear-gradient(135deg, #eef0ff, #f8f7f1 58%, #fff1ee); }
+    .lock-card { width: min(420px,100%); padding: 34px; border: 2px solid var(--blue-deep); background: var(--paper); box-shadow: var(--shadow); }
+    .lock-card h1 { margin: 0 0 10px; color: var(--blue-deep); font-family: Georgia,"Songti SC",serif; font-size: 2.2rem; letter-spacing: -.04em; }
+    .lock-card p { color: var(--muted); line-height: 1.65; }
+    .lock-form { display: grid; gap: 12px; margin-top: 22px; }
+    .lock-input { width: 100%; min-height: 48px; padding: 0 13px; border: 1.5px solid var(--blue-deep); background: white; color: var(--ink); }
+    .unlock-button { min-height: 46px; border: 2px solid var(--blue-deep); background: var(--acid); box-shadow: 3px 3px 0 var(--blue-deep); font-weight: 850; cursor: pointer; }
+    .lock-error { min-height: 1.4em; color: #ad2518 !important; font-size: .9rem; }
+    .lock-link { margin-top: 12px; padding: 4px 0; border: 0; background: transparent; color: var(--blue); text-decoration: underline; cursor: pointer; }
+    .dialog-backdrop { width: min(440px,calc(100% - 28px)); padding: 0; border: 2px solid var(--blue-deep); background: var(--paper); color: var(--ink); box-shadow: 8px 8px 0 var(--blue-deep); }
+    .dialog-backdrop::backdrop { background: rgba(18,25,83,.48); backdrop-filter: blur(3px); }
+    .dialog-inner { padding: 26px; }
+    .dialog-inner h2 { margin: 0 0 8px; font-family: Georgia,"Songti SC",serif; font-size: 1.65rem; }
+    .dialog-inner p { color: var(--muted); line-height: 1.55; }
+    .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+    .dialog-actions button { min-height: 40px; padding: 0 14px; border: 1.5px solid var(--blue-deep); background: white; cursor: pointer; }
+    button:disabled { opacity: .55; cursor: not-allowed !important; }
+    .dialog-actions .primary { background: var(--acid); font-weight: 800; }
+    .dark-theme { color-scheme: dark; --ink: #e7e9ff; --blue: #1d277f; --blue-deep: #0b103f; --paper: #151a3e; --white: #202653; --line: #3f4779; --muted: #a9afd5; --acid: #c9ff36; --coral: #ff796d; --shadow: 8px 8px 0 #070b2d; background: radial-gradient(circle at 13% 15%, rgba(201,255,54,.12) 0 2px, transparent 3px), linear-gradient(135deg,#0d123d,#171a36 60%,#2a1928); }
+    .dark-theme .app { background: var(--paper); }
+    .dark-theme .editor-toolbar { background: rgba(21,26,62,.92); }
+    .dark-theme .title-input, .dark-theme .check-text { color: var(--ink); }
+    .dark-theme .title-input::placeholder, .dark-theme .content-input::placeholder { color: #7880b0; }
+    .dark-theme .icon-button, .dark-theme .view-tab[aria-selected="true"] { background: #252c5e; color: var(--ink); }
+    .dark-theme .tag-chip, .dark-theme .active .note-tag { background: #252c5e; color: #dce1ff; border-color: #59639b; }
+    .dark-theme .note-card.active { background: #202653; color: var(--ink); }
+    .dark-theme .lock-screen { background: linear-gradient(135deg,#0d123d,#171a36 60%,#2a1928); }
+    .dark-theme .lock-input { background: #202653; color: var(--ink); }
+    .dark-theme .note-card.active .note-preview { color: var(--muted); }
+
+    @media (max-width: 760px) {
+      .rail-footer { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+      .rail { min-height: 100vh; }
+      .lock-card { padding: 26px; }
     }
   </style>
 </head>
@@ -402,8 +495,32 @@
         </button>
       </div>
 
-      <div class="notes-label"><span>所有记录</span><span id="noteCount">0</span></div>
+      <div class="view-switcher" role="tablist" aria-label="记录视图">
+        <button class="view-tab" id="notesView" type="button" role="tab" aria-selected="true">全部 <span id="noteCount">0</span></button>
+        <button class="view-tab" id="trashView" type="button" role="tab" aria-selected="false">最近删除 <span id="trashCount">0</span></button>
+      </div>
+      <div class="search-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
+        <input class="search-input" id="searchInput" type="search" aria-label="搜索备忘录" placeholder="搜索记录或标签">
+      </div>
+      <div class="notes-label"><span id="listHeading">所有记录</span><span id="viewCount">00</span></div>
       <div class="notes-list" id="notesList"></div>
+      <footer class="rail-footer" aria-label="备忘录工具">
+        <button class="rail-tool" id="exportButton" type="button" title="导出备份">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>导出备份
+        </button>
+        <button class="rail-tool" id="importButton" type="button" title="导入备份">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M5 15v6h14v-6"/></svg>导入备份
+        </button>
+        <button class="rail-tool" id="themeButton" type="button" title="切换深色主题">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.5 8.5 0 1 0 20.5 15.5Z"/></svg><span id="themeLabel">深色主题</span>
+        </button>
+        <button class="rail-tool" id="lockButton" type="button" title="设置本机密码锁">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M8 11V7a4 4 0 0 1 8 0v4m-9 0h10v9H7z"/></svg><span id="lockLabel">隐私锁</span>
+        </button>
+        <input id="importInput" type="file" accept="application/json,.json" hidden>
+        <span class="shortcut-hint">快捷键：Ctrl / ⌘ + N 新建 · Ctrl / ⌘ + S 保存</span>
+      </footer>
     </aside>
 
     <section class="editor" aria-label="备忘录编辑器">
@@ -416,18 +533,29 @@
           <p class="updated-at" id="updatedAt"></p>
         </div>
         <div class="toolbar-buttons">
+          <button class="icon-button mode-button" id="modeButton" type="button" title="切换清单模式">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="m4 6 2 2 4-4M4 13l2 2 4-4m4-5h6m-6 7h6m-6 7h6"/></svg><span>清单</span>
+          </button>
           <button class="icon-button" id="pinButton" type="button" aria-label="置顶这条记录" title="置顶">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="m12 17-4 4v-6L3 10l5-1V4l-2-2h12l-2 2v5l5 1-5 5v6l-4-4Z"/></svg>
           </button>
           <button class="icon-button danger" id="deleteButton" type="button" aria-label="删除这条记录" title="删除">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M3 6h18M8 6V3h8v3m3 0-1 15H6L5 6m5 4v7m4-7v7"/></svg>
           </button>
+          <button class="icon-button restore-button" id="restoreButton" type="button" title="恢复记录">恢复</button>
+          <button class="icon-button danger restore-button" id="purgeButton" type="button" title="永久删除">永久删除</button>
         </div>
       </div>
 
       <div class="paper">
         <input class="title-input" id="titleInput" maxlength="80" autocomplete="off" aria-label="记录标题" placeholder="无题">
+        <div class="tag-field" id="tagField"><span class="tag-label">标签</span><input class="tag-input" id="tagInput" maxlength="240" aria-label="记录标签，用逗号分隔" placeholder="用逗号分隔，例如：工作、灵感"><span class="tag-chips" id="tagChips"></span></div>
         <textarea class="content-input" id="contentInput" maxlength="12000" aria-label="记录内容" placeholder="从这里开始写……"></textarea>
+        <div class="checklist-panel" id="checklistPanel" hidden>
+          <div class="checklist-items" id="checklistItems"></div>
+          <button class="add-check" id="addChecklistItem" type="button">＋ 添加一项</button>
+        </div>
+        <div class="empty-paper" id="emptyPaper" hidden>这里还没有记录<br><span>新建一条，或者换个关键词搜索。</span></div>
         <footer class="paper-footer">
           <span class="local-mark">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M8 11V7a4 4 0 0 1 8 0v4m-9 0h10v9H7z"/></svg>
@@ -440,10 +568,37 @@
   </main>
 
   <div class="toast" id="toast" role="status" aria-live="polite">
-    <span>记录已删除</span><button id="undoButton" type="button">撤销</button>
+    <span id="toastMessage">记录已移到最近删除</span><button id="undoButton" type="button">撤销</button>
   </div>
 
-  <script>
+  <section class="lock-screen" id="lockScreen" hidden aria-label="解锁备忘录">
+    <div class="lock-card">
+      <div class="brand-mark" style="color:var(--blue)">private notes</div>
+      <h1>留白。</h1>
+      <p>输入密码继续。记录已加密保存在这台设备；忘记密码后无法恢复。</p>
+      <form class="lock-form" id="unlockForm">
+        <input class="lock-input" id="unlockPassword" type="password" autocomplete="current-password" aria-label="备忘录密码" placeholder="输入密码" required>
+        <button class="unlock-button" type="submit">解锁备忘录</button>
+        <p class="lock-error" id="lockError" role="alert"></p>
+      </form>
+      <button class="lock-link" id="disableLockButton" type="button">关闭密码锁并解密记录</button>
+    </div>
+  </section>
+
+  <dialog class="dialog-backdrop" id="lockDialog">
+    <form class="dialog-inner" id="lockSetupForm">
+      <h2>开启隐私锁</h2>
+      <p>密码会加密保存在本机的所有备忘录。请记住密码，忘记后无法恢复内容。</p>
+      <label class="tag-label" for="newPassword">新密码（至少 8 位）</label>
+      <input class="lock-input" id="newPassword" type="password" autocomplete="new-password" minlength="8" required>
+      <label class="tag-label" for="confirmPassword">再次输入</label>
+      <input class="lock-input" id="confirmPassword" type="password" autocomplete="new-password" minlength="8" required>
+      <p class="lock-error" id="setupError" role="alert"></p>
+      <div class="dialog-actions"><button type="button" id="cancelLock">取消</button><button class="primary" type="submit">加密并锁定</button></div>
+    </form>
+  </dialog>
+
+  <script type="text/plain" id="legacy-script">
     (() => {
       const STORAGE_KEY = 'liubai-memo-v1';
       const app = document.querySelector('#app');
@@ -732,6 +887,640 @@
       render();
       persist();
       registerWebMcpTools();
+    })();
+  </script>
+  <script>
+    (() => {
+      const STORAGE_KEY = 'liubai-memo-v2';
+      const LEGACY_KEY = 'liubai-memo-v1';
+      const SECURE_KEY = 'liubai-memo-secure-v1';
+      const MAX_TRASH_AGE = 30 * 24 * 60 * 60 * 1000;
+      const app = document.querySelector('#app');
+      const editor = document.querySelector('.editor');
+      const notesList = document.querySelector('#notesList');
+      const titleInput = document.querySelector('#titleInput');
+      const contentInput = document.querySelector('#contentInput');
+      const tagInput = document.querySelector('#tagInput');
+      const checklistItems = document.querySelector('#checklistItems');
+      const checklistPanel = document.querySelector('#checklistPanel');
+      const emptyPaper = document.querySelector('#emptyPaper');
+      const lockScreen = document.querySelector('#lockScreen');
+      const toast = document.querySelector('#toast');
+      const encoder = new TextEncoder();
+      const decoder = new TextDecoder();
+      let state = null;
+      let currentView = 'notes';
+      let secureKey = null;
+      let secureSalt = null;
+      let saveTimer = 0;
+      let toastTimer = 0;
+      let deletedNote = null;
+      let writeQueue = Promise.resolve();
+      let writeVersion = 0;
+      let webmcpLifecycle = null;
+
+      const seedNotes = [
+        { id: crypto.randomUUID(), title: '今天要记住的事', content: '给植物浇水\n回复那封邮件\n下班后走一条没走过的路', pinned: true, tags: [], checklist: [], mode: 'text', createdAt: Date.now()-3600000, updatedAt: Date.now()-600000 },
+        { id: crypto.randomUUID(), title: '灵感片段', content: '好想法往往不是更复杂，而是让人一眼就明白。', pinned: false, tags: ['灵感'], checklist: [], mode: 'text', createdAt: Date.now()-86400000, updatedAt: Date.now()-86400000 }
+      ];
+
+      function normalizeNote(note) {
+        note = note && typeof note === 'object' ? note : {};
+        const now = Date.now();
+        return {
+          id: typeof note.id === 'string' && note.id ? note.id : crypto.randomUUID(),
+          title: typeof note.title === 'string' ? note.title.slice(0, 80) : '',
+          content: typeof note.content === 'string' ? note.content.slice(0, 12000) : '',
+          pinned: Boolean(note.pinned),
+          tags: Array.isArray(note.tags) ? [...new Set(note.tags.filter(x => typeof x === 'string').map(x => x.trim()).filter(Boolean))].slice(0, 16) : [],
+          checklist: Array.isArray(note.checklist) ? note.checklist.slice(0, 300).map(item => { item = item && typeof item === 'object' ? item : {}; return { id: item.id || crypto.randomUUID(), text: typeof item.text === 'string' ? item.text.slice(0, 500) : '', done: Boolean(item.done) }; }) : [],
+          mode: note.mode === 'checklist' ? 'checklist' : 'text',
+          createdAt: Number.isFinite(note.createdAt) ? note.createdAt : now,
+          updatedAt: Number.isFinite(note.updatedAt) ? note.updatedAt : now,
+          ...(Number.isFinite(note.deletedAt) ? { deletedAt: note.deletedAt } : {})
+        };
+      }
+
+      function normalizeState(value) {
+        const notes = Array.isArray(value?.notes) ? value.notes.map(normalizeNote) : [];
+        const trash = Array.isArray(value?.trash) ? value.trash.map(normalizeNote) : [];
+        return {
+          notes: notes.length || trash.length ? notes : seedNotes.map(normalizeNote),
+          trash,
+          activeId: typeof value?.activeId === 'string' ? value.activeId : (notes[0]?.id || seedNotes[0].id),
+          theme: value?.theme === 'dark' ? 'dark' : 'light'
+        };
+      }
+
+      function loadPlainState() {
+        try {
+          const current = localStorage.getItem(STORAGE_KEY);
+          if (current) return normalizeState(JSON.parse(current));
+          const legacy = localStorage.getItem(LEGACY_KEY);
+          if (legacy) return normalizeState(JSON.parse(legacy));
+        } catch (_) {}
+        return normalizeState({ notes: seedNotes, activeId: seedNotes[0].id });
+      }
+
+      function bytesToBase64(bytes) {
+        let binary = '';
+        for (const byte of bytes) binary += String.fromCharCode(byte);
+        return btoa(binary);
+      }
+
+      function base64ToBytes(text) {
+        const binary = atob(text);
+        return Uint8Array.from(binary, char => char.charCodeAt(0));
+      }
+
+      async function deriveEncryptionKey(password, salt) {
+        if (!crypto.subtle) throw new Error('此浏览器不支持本机加密');
+        const material = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveKey']);
+        return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 310000, hash: 'SHA-256' }, material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+      }
+
+      async function encryptState(key, value) {
+        if (!secureSalt) throw new Error('加密密钥尚未准备好');
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, encoder.encode(JSON.stringify(value)));
+        return JSON.stringify({ version: 1, salt: bytesToBase64(secureSalt), iv: bytesToBase64(iv), data: bytesToBase64(new Uint8Array(cipher)) });
+      }
+
+      async function decryptState(password, serialized) {
+        if (!crypto.subtle) throw new Error('此浏览器不支持本机加密');
+        const record = JSON.parse(serialized);
+        if (record.version !== 1) throw new Error('无法识别加密记录');
+        const salt = base64ToBytes(record.salt);
+        const iv = base64ToBytes(record.iv);
+        const key = await deriveEncryptionKey(password, salt);
+        const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, base64ToBytes(record.data));
+        return { key, salt, value: normalizeState(JSON.parse(decoder.decode(plain))) };
+      }
+
+      function persist() {
+        if (!state) return Promise.reject(new Error('备忘录尚未解锁'));
+        const snapshot = JSON.stringify(state);
+        const sequence = ++writeVersion;
+        writeQueue = writeQueue.catch(() => {}).then(async () => {
+          if (sequence !== writeVersion) return;
+          if (secureKey) {
+            const encrypted = await encryptState(secureKey, JSON.parse(snapshot));
+            localStorage.setItem(SECURE_KEY, encrypted);
+            localStorage.removeItem(STORAGE_KEY);
+            localStorage.removeItem(LEGACY_KEY);
+          } else {
+            localStorage.setItem(STORAGE_KEY, snapshot);
+            localStorage.removeItem(LEGACY_KEY);
+          }
+        });
+        return writeQueue;
+      }
+
+      function setSaveStatus(message) {
+        document.querySelector('#saveStatus').textContent = message;
+      }
+
+      function scheduleSave() {
+        setSaveStatus('正在保存');
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(async () => {
+          try {
+            await persist();
+            const note = activeNote();
+            if (note) {
+              document.querySelector('#updatedAt').textContent = `上次编辑 ${formatDate(note.updatedAt)}`;
+              renderList();
+            }
+            setSaveStatus('已自动保存');
+          } catch (_) {
+            setSaveStatus('保存失败');
+          }
+        }, 260);
+      }
+
+      async function flushSave() {
+        clearTimeout(saveTimer);
+        if (!state) return;
+        setSaveStatus('正在保存');
+        await persist();
+        setSaveStatus('已自动保存');
+      }
+
+      function activeNote() {
+        const rows = currentView === 'trash' ? state?.trash : state?.notes;
+        return rows?.find(note => note.id === state.activeId) || null;
+      }
+
+      function sortedRows(rows) {
+        return [...rows].sort((a, b) => currentView === 'trash'
+          ? (b.deletedAt || 0) - (a.deletedAt || 0)
+          : Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt);
+      }
+
+      function cleanExpiredTrash() {
+        const cutoff = Date.now() - MAX_TRASH_AGE;
+        state.trash = state.trash.filter(note => (note.deletedAt || 0) > cutoff);
+      }
+
+      function escapeHtml(value) {
+        return String(value).replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[char]);
+      }
+
+      function formatDate(timestamp, long = false) {
+        const date = new Date(timestamp || Date.now());
+        return new Intl.DateTimeFormat('zh-CN', long
+          ? { month: 'long', day: 'numeric', weekday: 'long' }
+          : { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(date);
+      }
+
+      function noteTitle(note) { return note.title.trim() || '无题'; }
+
+      function searchRows(rows) {
+        const query = document.querySelector('#searchInput').value.trim().toLocaleLowerCase();
+        if (!query) return rows;
+        return rows.filter(note => [note.title, note.content, ...(note.tags || []), ...(note.checklist || []).map(item => item.text)]
+          .join(' ').toLocaleLowerCase().includes(query));
+      }
+
+      function renderList() {
+        const rows = searchRows(sortedRows(currentView === 'trash' ? state.trash : state.notes));
+        notesList.innerHTML = rows.length ? rows.map(note => `
+          <button class="note-card ${note.id === state.activeId ? 'active' : ''}" type="button" data-note-id="${escapeHtml(note.id)}" aria-label="打开记录：${escapeHtml(noteTitle(note))}">
+            <span class="note-title">${currentView === 'notes' && note.pinned ? '<span class="pin-dot" aria-hidden="true">●</span>' : ''}${escapeHtml(noteTitle(note))}</span>
+            <span class="note-preview">${escapeHtml((currentView === 'trash' ? `已删除 ${formatDate(note.deletedAt)}` : note.mode === 'checklist' ? `${note.checklist.filter(item => item.done).length}/${note.checklist.length} 项已完成` : note.content.trim().replace(/\s+/g, ' ')) || '空白记录')}</span>
+            ${note.tags?.length ? `<span class="note-tags">${note.tags.slice(0,3).map(tag => `<span class="note-tag">${escapeHtml(tag)}</span>`).join('')}</span>` : ''}
+          </button>
+        `).join('') : `<div class="empty-list">${currentView === 'trash' ? '最近删除里还没有记录。' : document.querySelector('#searchInput').value ? '没有找到匹配的记录。' : '还没有记录，写下第一条吧。'}</div>`;
+        document.querySelector('#noteCount').textContent = String(state.notes.length).padStart(2, '0');
+        document.querySelector('#trashCount').textContent = String(state.trash.length).padStart(2, '0');
+        document.querySelector('#viewCount').textContent = String(rows.length).padStart(2, '0');
+        document.querySelector('#listHeading').textContent = currentView === 'trash' ? '最近删除 · 30 天后清除' : '所有记录';
+        document.querySelector('#notesView').setAttribute('aria-selected', String(currentView === 'notes'));
+        document.querySelector('#trashView').setAttribute('aria-selected', String(currentView === 'trash'));
+      }
+
+      function renderTagChips(note) {
+        document.querySelector('#tagChips').innerHTML = (note.tags || []).map(tag => `<span class="tag-chip">${escapeHtml(tag)}</span>`).join('');
+      }
+
+      function renderChecklist(note) {
+        checklistItems.innerHTML = (note.checklist || []).map((item, index) => `
+          <div class="check-row ${item.done ? 'done' : ''}" data-check-index="${index}">
+            <input type="checkbox" aria-label="${item.done ? '标记未完成' : '标记完成'}" ${item.done ? 'checked' : ''}>
+            <input class="check-text" type="text" maxlength="500" aria-label="清单内容" placeholder="要做的事" value="${escapeHtml(item.text)}">
+            <button class="remove-check" type="button" aria-label="移除这一项">×</button>
+          </div>`).join('');
+      }
+
+      function renderEditor() {
+        const note = activeNote();
+        editor.classList.toggle('in-trash', currentView === 'trash');
+        editor.classList.toggle('paper-empty', !note);
+        emptyPaper.hidden = Boolean(note);
+        for (const control of [titleInput, contentInput, tagInput, document.querySelector('#modeButton'), document.querySelector('#pinButton'), document.querySelector('#deleteButton')]) control.disabled = !note || currentView === 'trash';
+        document.querySelector('#restoreButton').disabled = !note;
+        document.querySelector('#purgeButton').disabled = !note;
+        if (!note) {
+          titleInput.value = ''; contentInput.value = ''; tagInput.value = '';
+          checklistPanel.hidden = true; contentInput.hidden = false;
+          document.querySelector('#updatedAt').textContent = '选择一条记录开始编辑';
+          document.querySelector('#charCount').textContent = '0 字';
+          return;
+        }
+        titleInput.value = note.title;
+        contentInput.value = note.content;
+        tagInput.value = note.tags.join('，');
+        contentInput.hidden = note.mode === 'checklist';
+        checklistPanel.hidden = note.mode !== 'checklist';
+        renderChecklist(note);
+        if (currentView === 'trash') {
+          for (const control of checklistItems.querySelectorAll('input,button')) control.disabled = true;
+          document.querySelector('#addChecklistItem').disabled = true;
+        } else {
+          document.querySelector('#addChecklistItem').disabled = false;
+        }
+        renderTagChips(note);
+        document.querySelector('#updatedAt').textContent = currentView === 'trash' ? `删除于 ${formatDate(note.deletedAt)}` : `上次编辑 ${formatDate(note.updatedAt)}`;
+        const characterCount = note.mode === 'checklist' ? `${note.checklist.length} 项` : `${note.content.replace(/\s/g, '').length} 字`;
+        document.querySelector('#charCount').textContent = characterCount;
+        const pinButton = document.querySelector('#pinButton');
+        pinButton.classList.toggle('pinned', note.pinned);
+        pinButton.setAttribute('aria-label', note.pinned ? '取消置顶这条记录' : '置顶这条记录');
+        pinButton.title = note.pinned ? '取消置顶' : '置顶';
+        document.querySelector('#modeButton').querySelector('span').textContent = note.mode === 'checklist' ? '文本' : '清单';
+        document.querySelector('#modeButton').title = note.mode === 'checklist' ? '切换为文本模式' : '切换为清单模式';
+        document.querySelector('#deleteButton').title = '移到最近删除';
+        document.querySelector('#deleteButton').setAttribute('aria-label', '移到最近删除');
+      }
+
+      function renderTheme() {
+        document.body.classList.toggle('dark-theme', state.theme === 'dark');
+        document.querySelector('#themeLabel').textContent = state.theme === 'dark' ? '浅色主题' : '深色主题';
+        document.querySelector('#themeButton').title = state.theme === 'dark' ? '切换浅色主题' : '切换深色主题';
+        document.querySelector('#lockLabel').textContent = localStorage.getItem(SECURE_KEY) ? '立即锁定' : '隐私锁';
+      }
+
+      function render() {
+        if (!state) return;
+        renderTheme(); renderList(); renderEditor();
+      }
+
+      function showToast(message, undo = false) {
+        document.querySelector('#toastMessage').textContent = message;
+        document.querySelector('#undoButton').hidden = !undo;
+        toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove('show'), 4500);
+      }
+
+      function openNotesView() {
+        currentView = 'notes';
+        app.classList.remove('editing');
+        if (!state.notes.some(note => note.id === state.activeId)) state.activeId = state.notes[0]?.id || '';
+        render();
+      }
+
+      function createNote(prefill = {}) {
+        const timestamp = Date.now();
+        const note = normalizeNote({ ...prefill, id: crypto.randomUUID(), createdAt: timestamp, updatedAt: timestamp });
+        state.notes.push(note);
+        state.activeId = note.id;
+        currentView = 'notes';
+        render();
+        app.classList.add('editing');
+        persist().catch(() => {});
+        titleInput.focus();
+        return note;
+      }
+
+      function updateActiveNote(changes = {}) {
+        const note = activeNote();
+        if (!note || currentView === 'trash') throw new Error('当前没有可编辑的记录');
+        Object.assign(note, changes);
+        note.updatedAt = Date.now();
+        render();
+        persist().catch(() => {});
+        return note;
+      }
+
+      function scheduleEditorSave() {
+        const note = activeNote();
+        if (!note || currentView === 'trash') return;
+        note.title = titleInput.value;
+        note.content = contentInput.value;
+        note.updatedAt = Date.now();
+        document.querySelector('#charCount').textContent = `${note.content.replace(/\s/g, '').length} 字`;
+        scheduleSave();
+      }
+
+      function parseTags(value) {
+        return [...new Set(value.split(/[,，;；]/).map(tag => tag.trim()).filter(Boolean))].slice(0, 16);
+      }
+
+      function updateTags() {
+        const note = activeNote();
+        if (!note || currentView === 'trash') return;
+        note.tags = parseTags(tagInput.value);
+        note.updatedAt = Date.now();
+        renderTagChips(note);
+        renderList();
+        scheduleSave();
+      }
+
+      function deleteActiveNote(showUndo = true) {
+        const index = state.notes.findIndex(note => note.id === state.activeId);
+        if (index < 0) return null;
+        const [note] = state.notes.splice(index, 1);
+        note.deletedAt = Date.now();
+        note.pinned = false;
+        state.trash.unshift(note);
+        deletedNote = { note, index };
+        state.activeId = state.notes[0]?.id || '';
+        currentView = 'notes';
+        render();
+        persist().catch(() => {});
+        if (showUndo) showToast('记录已移到最近删除，可保留 30 天。', true);
+        return note;
+      }
+
+      function restoreNote(noteId = state.activeId) {
+        const index = state.trash.findIndex(note => note.id === noteId);
+        if (index < 0) return;
+        const [note] = state.trash.splice(index, 1);
+        delete note.deletedAt;
+        note.updatedAt = Date.now();
+        state.notes.push(note);
+        state.activeId = note.id;
+        currentView = 'notes';
+        render();
+        persist().catch(() => {});
+        showToast('记录已恢复');
+      }
+
+      function permanentlyDelete(noteId = state.activeId) {
+        const note = state.trash.find(item => item.id === noteId);
+        if (!note || !confirm(`永久删除“${noteTitle(note)}”？此操作无法撤销。`)) return;
+        state.trash = state.trash.filter(item => item.id !== noteId);
+        state.activeId = state.trash[0]?.id || '';
+        deletedNote = null;
+        render();
+        persist().catch(() => {});
+      }
+
+      function switchView(view) {
+        currentView = view;
+        const rows = view === 'trash' ? state.trash : state.notes;
+        if (!rows.some(note => note.id === state.activeId)) state.activeId = sortedRows(rows)[0]?.id || '';
+        document.querySelector('#searchInput').value = '';
+        app.classList.remove('editing');
+        render();
+      }
+
+      function applyTheme() {
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+        renderTheme();
+        persist().catch(() => {});
+      }
+
+      function exportBackup() {
+        if (!confirm('将导出当前全部记录为 JSON 文件。备份文件不加密，请妥善保存。继续吗？')) return;
+        const data = { app: 'liubai-memo', version: 2, exportedAt: new Date().toISOString(), notes: state.notes, trash: state.trash, theme: state.theme };
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = url; anchor.download = `留白备忘录-${new Date().toISOString().slice(0,10)}.json`;
+        document.body.append(anchor); anchor.click(); anchor.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function validateImport(data) {
+        if (!data || typeof data !== 'object' || (!Array.isArray(data.notes) && !Array.isArray(data.trash))) throw new Error('文件格式不是留白备忘录备份');
+        if ((data.notes?.length || 0) + (data.trash?.length || 0) > 5000) throw new Error('备份记录数量过多');
+        return { notes: (data.notes || []).map(normalizeNote), trash: (data.trash || []).map(normalizeNote) };
+      }
+
+      async function importBackup(file) {
+        if (!file) return;
+        if (file.size > 5 * 1024 * 1024) throw new Error('备份文件不能超过 5 MB');
+        let parsed;
+        try { parsed = JSON.parse(await file.text()); }
+        catch (_) { throw new Error('无法读取这个文件，请选择有效的备忘录 JSON 备份。'); }
+        const data = validateImport(parsed);
+        if (!confirm(`导入 ${data.notes.length} 条记录和 ${data.trash.length} 条最近删除记录？同 ID 记录会更新，其余记录会合并保留。`)) return;
+        const mergeById = (existing, incoming) => {
+          const map = new Map(existing.map(note => [note.id, note]));
+          incoming.forEach(note => map.set(note.id, note));
+          return [...map.values()];
+        };
+        state.notes = mergeById(state.notes, data.notes);
+        state.trash = mergeById(state.trash, data.trash);
+        state.activeId = data.notes[0]?.id || state.notes[0]?.id || '';
+        openNotesView();
+        await persist();
+        showToast('备份已导入');
+      }
+
+      async function lockApp() {
+        if (!localStorage.getItem(SECURE_KEY)) return;
+        if (state) await flushSave().catch(() => {});
+        webmcpLifecycle?.abort();
+        secureKey = null;
+        secureSalt = null;
+        state = null;
+        document.body.classList.add('locked');
+        lockScreen.hidden = false;
+        document.querySelector('#unlockPassword').value = '';
+        document.querySelector('#lockError').textContent = '';
+        setTimeout(() => document.querySelector('#unlockPassword').focus(), 50);
+      }
+
+      async function unlockApp(password, disable = false) {
+        try {
+          const result = await decryptState(password, localStorage.getItem(SECURE_KEY));
+          state = result.value;
+          secureKey = result.key;
+          secureSalt = result.salt;
+          if (disable) {
+            secureKey = null;
+            await persist();
+            localStorage.removeItem(SECURE_KEY);
+          }
+          cleanExpiredTrash();
+          document.body.classList.remove('locked');
+          lockScreen.hidden = true;
+          render();
+          document.querySelector('#unlockPassword').value = '';
+          registerWebMcpTools();
+          if (disable) showToast('密码锁已关闭');
+          return true;
+        } catch (_) {
+          document.querySelector('#lockError').textContent = '密码不正确，或此浏览器不支持本机加密。';
+          return false;
+        }
+      }
+
+      function setupLock() {
+        if (!crypto.subtle) {
+          showToast('当前浏览器不支持离线加密');
+          return;
+        }
+        document.querySelector('#setupError').textContent = '';
+        document.querySelector('#lockDialog').showModal();
+      }
+
+      function addChecklistItem() {
+        const note = activeNote();
+        if (!note || currentView === 'trash') return;
+        note.checklist.push({ id: crypto.randomUUID(), text: '', done: false });
+        note.updatedAt = Date.now();
+        renderChecklist(note);
+        scheduleSave();
+        checklistItems.lastElementChild?.querySelector('.check-text')?.focus();
+      }
+
+      function updateChecklistTexts() {
+        const note = activeNote();
+        if (!note || currentView === 'trash') return;
+        for (const row of checklistItems.querySelectorAll('.check-row')) {
+          const item = note.checklist[Number(row.dataset.checkIndex)];
+          if (!item) continue;
+          item.text = row.querySelector('.check-text').value;
+          item.done = row.querySelector('input[type="checkbox"]').checked;
+        }
+        note.updatedAt = Date.now();
+        document.querySelector('#charCount').textContent = `${note.checklist.length} 项`;
+        scheduleSave();
+      }
+
+      async function registerWebMcpTools() {
+        webmcpLifecycle?.abort();
+        const context = document.modelContext;
+        if (!context?.registerTool || !state) return;
+        const lifecycle = new AbortController();
+        webmcpLifecycle = lifecycle;
+        const definitions = [
+          { name: 'list_notes', title: '列出备忘录', description: '读取当前设备中的备忘录标题、更新时间和标签。', inputSchema: { type:'object', properties:{}, additionalProperties:false }, annotations:{ readOnlyHint:true, untrustedContentHint:true }, execute() { if (!state) throw new Error('请先解锁备忘录'); return { notes: state.notes.map(note => ({ id:note.id, title:noteTitle(note), updatedAt:note.updatedAt, pinned:note.pinned, tags:note.tags })) }; } },
+          { name: 'create_note', title: '新建备忘录', description: '创建一条备忘录并在页面中打开。', inputSchema: { type:'object', properties:{ title:{type:'string',maxLength:80}, content:{type:'string',maxLength:12000}, pinned:{type:'boolean'}, tags:{type:'array',items:{type:'string',maxLength:40},maxItems:16} }, additionalProperties:false }, annotations:{ readOnlyHint:false, untrustedContentHint:false }, execute(input) { if (!state) throw new Error('请先解锁备忘录'); return { id:createNote(input).id, created:true }; } },
+          { name: 'update_active_note', title: '更新当前备忘录', description: '更新页面当前打开的备忘录。', inputSchema: { type:'object', properties:{ title:{type:'string',maxLength:80}, content:{type:'string',maxLength:12000}, pinned:{type:'boolean'}, tags:{type:'array',items:{type:'string'},maxItems:16} }, minProperties:1, additionalProperties:false }, annotations:{ readOnlyHint:false, untrustedContentHint:false }, execute(input) { if (!state || !Object.keys(input || {}).length) throw new Error('没有可更新的内容或尚未解锁'); return { id:updateActiveNote(input).id, updated:true }; } },
+          { name: 'delete_active_note', title: '移到最近删除', description: '将当前备忘录移到最近删除，保留 30 天。', inputSchema: { type:'object', properties:{}, additionalProperties:false }, annotations:{ readOnlyHint:false, untrustedContentHint:false }, execute() { if (!state) throw new Error('请先解锁备忘录'); const note=deleteActiveNote(false); if(!note) throw new Error('没有当前记录'); return { id:note.id, deleted:true }; } }
+        ];
+        for (const tool of definitions) {
+          try { await Promise.resolve(context.registerTool(tool, { signal:lifecycle.signal })); }
+          catch (error) { console.warn(`WebMCP tool ${tool.name} could not be registered`, error); }
+        }
+      }
+
+      document.querySelector('#today').textContent = formatDate(Date.now(), true);
+      document.querySelector('#newNote').addEventListener('click', () => createNote());
+      document.querySelector('#backButton').addEventListener('click', () => app.classList.remove('editing'));
+      titleInput.addEventListener('input', scheduleEditorSave);
+      contentInput.addEventListener('input', scheduleEditorSave);
+      tagInput.addEventListener('input', updateTags);
+      tagInput.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); tagInput.blur(); } });
+      notesList.addEventListener('click', event => {
+        const card = event.target.closest('[data-note-id]');
+        if (!card) return;
+        state.activeId = card.dataset.noteId;
+        render();
+        app.classList.add('editing');
+        persist().catch(() => {});
+      });
+      document.querySelector('#notesView').addEventListener('click', () => switchView('notes'));
+      document.querySelector('#trashView').addEventListener('click', () => switchView('trash'));
+      document.querySelector('#searchInput').addEventListener('input', renderList);
+      document.querySelector('#pinButton').addEventListener('click', () => { const note=activeNote(); if(note) updateActiveNote({ pinned:!note.pinned }); });
+      document.querySelector('#deleteButton').addEventListener('click', () => { deleteActiveNote(true); if(matchMedia('(max-width: 760px)').matches) app.classList.remove('editing'); });
+      document.querySelector('#restoreButton').addEventListener('click', () => restoreNote());
+      document.querySelector('#purgeButton').addEventListener('click', () => permanentlyDelete());
+      document.querySelector('#undoButton').addEventListener('click', () => {
+        if (!deletedNote) return;
+        state.trash = state.trash.filter(note => note.id !== deletedNote.note.id);
+        const restored = { ...deletedNote.note }; delete restored.deletedAt;
+        state.notes.splice(Math.min(deletedNote.index, state.notes.length), 0, restored);
+        state.activeId = restored.id; deletedNote = null; currentView = 'notes';
+        render(); persist().catch(() => {}); toast.classList.remove('show');
+      });
+      document.querySelector('#modeButton').addEventListener('click', () => {
+        const note=activeNote(); if(!note) return;
+        if(note.mode==='text' && !note.checklist.length) note.checklist=note.content.split(/\r?\n/).map(text=>text.trim()).filter(Boolean).map(text=>({id:crypto.randomUUID(),text,done:false}));
+        note.mode=note.mode==='text'?'checklist':'text'; note.updatedAt=Date.now(); render(); persist().catch(()=>{});
+      });
+      document.querySelector('#addChecklistItem').addEventListener('click', addChecklistItem);
+      checklistItems.addEventListener('input', updateChecklistTexts);
+      checklistItems.addEventListener('change', event => {
+        const row=event.target.closest('.check-row');
+        if(!row) return;
+        const note=activeNote(); const item=note?.checklist[Number(row.dataset.checkIndex)];
+        if(!item) return;
+        if(event.target.matches('input[type="checkbox"]')) { item.done=event.target.checked; row.classList.toggle('done',item.done); }
+        else if(event.target.matches('.check-text')) item.text=event.target.value;
+        note.updatedAt=Date.now(); scheduleSave();
+      });
+      checklistItems.addEventListener('click', event => {
+        if(!event.target.closest('.remove-check')) return;
+        const row=event.target.closest('.check-row'); const note=activeNote();
+        if(!row||!note) return;
+        note.checklist.splice(Number(row.dataset.checkIndex),1); note.updatedAt=Date.now(); renderChecklist(note); scheduleSave();
+      });
+      document.querySelector('#exportButton').addEventListener('click', exportBackup);
+      document.querySelector('#importButton').addEventListener('click', () => document.querySelector('#importInput').click());
+      document.querySelector('#importInput').addEventListener('change', async event => {
+        try { await importBackup(event.target.files[0]); }
+        catch(error) { alert(error.message || '无法导入备份'); }
+        event.target.value='';
+      });
+      document.querySelector('#themeButton').addEventListener('click', applyTheme);
+      document.querySelector('#lockButton').addEventListener('click', () => localStorage.getItem(SECURE_KEY) ? lockApp() : setupLock());
+      document.querySelector('#cancelLock').addEventListener('click', () => document.querySelector('#lockDialog').close());
+      document.querySelector('#lockSetupForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        const password=document.querySelector('#newPassword').value;
+        const confirmation=document.querySelector('#confirmPassword').value;
+        if(password.length<8) { document.querySelector('#setupError').textContent='密码至少需要 8 位。'; return; }
+        if(password!==confirmation) { document.querySelector('#setupError').textContent='两次输入的密码不一致。'; return; }
+        try {
+          const salt=crypto.getRandomValues(new Uint8Array(16));
+          const key=await deriveEncryptionKey(password,salt);
+          secureKey=key;
+          secureSalt=salt;
+          const iv=crypto.getRandomValues(new Uint8Array(12));
+          const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,encoder.encode(JSON.stringify(state)));
+          localStorage.setItem(SECURE_KEY,JSON.stringify({version:1,salt:bytesToBase64(salt),iv:bytesToBase64(iv),data:bytesToBase64(new Uint8Array(cipher))}));
+          localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(LEGACY_KEY);
+          document.querySelector('#lockDialog').close();
+          document.querySelector('#newPassword').value=''; document.querySelector('#confirmPassword').value='';
+          lockApp();
+        } catch(error) { secureKey=null; secureSalt=null; document.querySelector('#setupError').textContent=error.message || '无法开启加密，请检查浏览器设置。'; }
+      });
+      document.querySelector('#unlockForm').addEventListener('submit', async event => { event.preventDefault(); await unlockApp(document.querySelector('#unlockPassword').value); });
+      document.querySelector('#disableLockButton').addEventListener('click', async () => {
+        const password=document.querySelector('#unlockPassword').value;
+        if(!password) { document.querySelector('#lockError').textContent='请先输入当前密码。'; return; }
+        await unlockApp(password,true);
+      });
+      document.addEventListener('keydown', async event => {
+        const command = event.ctrlKey || event.metaKey;
+        if(command && event.key.toLowerCase()==='n') { event.preventDefault(); if(state) createNote(); }
+        if(command && event.key.toLowerCase()==='s') { event.preventDefault(); if(state) { try { await flushSave(); showToast('已保存'); } catch(_) { showToast('保存失败'); } } }
+        if(event.key==='Escape') {
+          if(document.querySelector('#lockDialog').open) document.querySelector('#lockDialog').close();
+          else app.classList.remove('editing');
+        }
+      });
+
+      async function initialize() {
+        const encrypted=localStorage.getItem(SECURE_KEY);
+        if(encrypted) {
+          document.body.classList.add('locked'); lockScreen.hidden=false;
+          setTimeout(()=>document.querySelector('#unlockPassword').focus(),50);
+          return;
+        }
+        state=loadPlainState(); cleanExpiredTrash(); render();
+        await persist().catch(()=>{});
+        registerWebMcpTools();
+      }
+
+      initialize();
     })();
   </script>
 </body>
