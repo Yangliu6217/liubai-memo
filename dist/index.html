@@ -414,8 +414,10 @@
     .active .note-tag { color: var(--blue); background: #f0f2ff; border-color: #c6cbea; }
     .empty-list { padding: 24px 14px; color: #d2d6ff; font-size: .92rem; line-height: 1.6; }
     .rail-footer { position: relative; display: flex; justify-content: flex-end; padding: 7px 18px 12px; margin-top: auto; }
-    .more-button { width: 36px; height: 36px; padding: 0 0 5px; border: 1px solid rgba(255,255,255,.38); border-radius: 50%; background: transparent; color: #e0e2ff; font-size: 1.45rem; line-height: 1; cursor: pointer; }
-    .more-button:hover, .more-button[aria-expanded="true"] { border-color: var(--acid); background: rgba(255,255,255,.12); color: white; }
+    .more-button { width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+    .more-button:focus-visible { outline: 2px solid var(--acid); outline-offset: 2px; }
+    .more-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--acid); box-shadow: 0 0 7px rgba(201,255,54,.42); transition: transform .18s ease, box-shadow .18s ease; }
+    .more-button:hover .more-dot, .more-button[aria-expanded="true"] .more-dot { transform: scale(1.18); box-shadow: 0 0 10px rgba(201,255,54,.62); }
     .tools-panel { position: absolute; z-index: 12; right: 14px; bottom: 60px; width: min(292px,calc(100vw - 28px)); max-height: min(76vh,680px); overflow-y: auto; padding: 14px; border: 2px solid var(--blue-deep); background: var(--paper); color: var(--ink); box-shadow: 6px 6px 0 var(--blue-deep); }
     .tools-panel[hidden] { display: none !important; }
     .tools-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; color: var(--blue); font-size: .82rem; font-weight: 850; letter-spacing: .1em; text-transform: uppercase; }
@@ -544,7 +546,7 @@
           <button class="menu-action" id="lockButton" type="button" title="设置本机密码锁"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M8 11V7a4 4 0 0 1 8 0v4m-9 0h10v9H7z"/></svg><span id="lockLabel">隐私锁</span></button>
           <div class="shortcut-hint">Ctrl / ⌘ + N 新建 · Ctrl / ⌘ + S 保存 · Esc 返回</div>
         </div>
-        <button class="more-button" id="toolsButton" type="button" aria-label="更多功能" aria-haspopup="dialog" aria-expanded="false" title="更多功能">⋯</button>
+        <button class="more-button" id="toolsButton" type="button" aria-label="更多功能" aria-haspopup="dialog" aria-expanded="false" title="更多功能"><span class="more-dot" aria-hidden="true"></span></button>
         <input id="importInput" type="file" accept="application/json,.json" hidden>
       </footer>
     </aside>
