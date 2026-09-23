@@ -795,20 +795,6 @@
 
       document.querySelector('#today').textContent = formatDate(Date.now(), true);
       document.querySelector('#newNote').addEventListener('click', () => createNote());
-      document.querySelector('#toolsButton').addEventListener('click', toggleToolsMenu);
-      document.querySelector('#closeTools').addEventListener('click', closeToolsMenu);
-      document.addEventListener('pointerdown', event => {
-        const panel = document.querySelector('#toolsPanel');
-        const button = document.querySelector('#toolsButton');
-        if (panel.hidden || panel.contains(event.target) || button.contains(event.target)) return;
-        closeToolsMenu();
-      });
-      document.addEventListener('keydown', event => {
-        const panel = document.querySelector('#toolsPanel');
-        if (event.key !== 'Escape' || panel.hidden) return;
-        closeToolsMenu();
-        document.querySelector('#toolsButton').focus();
-      });
       document.querySelector('#backButton').addEventListener('click', () => app.classList.remove('editing'));
       document.querySelector('#toolsButton').addEventListener('click', toggleToolsMenu);
       document.querySelector('#closeTools').addEventListener('click', closeToolsMenu);
@@ -1483,6 +1469,20 @@
       document.querySelector('#today').textContent = formatDate(Date.now(), true);
       document.querySelector('#newNote').addEventListener('click', () => createNote());
       document.querySelector('#backButton').addEventListener('click', () => app.classList.remove('editing'));
+      document.querySelector('#toolsButton').addEventListener('click', toggleToolsMenu);
+      document.querySelector('#closeTools').addEventListener('click', closeToolsMenu);
+      document.addEventListener('pointerdown', event => {
+        const panel = document.querySelector('#toolsPanel');
+        const button = document.querySelector('#toolsButton');
+        if (panel.hidden || panel.contains(event.target) || button.contains(event.target)) return;
+        closeToolsMenu();
+      });
+      document.addEventListener('keydown', event => {
+        const panel = document.querySelector('#toolsPanel');
+        if (event.key !== 'Escape' || panel.hidden) return;
+        closeToolsMenu();
+        document.querySelector('#toolsButton').focus();
+      });
       titleInput.addEventListener('input', scheduleEditorSave);
       contentInput.addEventListener('input', scheduleEditorSave);
       tagInput.addEventListener('input', updateTags);
