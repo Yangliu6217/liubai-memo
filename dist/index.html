@@ -414,12 +414,15 @@
     .active .note-tag { color: var(--blue); background: #f0f2ff; border-color: #c6cbea; }
     .empty-list { padding: 24px 14px; color: #d2d6ff; font-size: .92rem; line-height: 1.6; }
     .rail-footer { position: relative; display: flex; justify-content: flex-end; padding: 7px 18px 12px; margin-top: auto; }
-    .more-button { width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+    .more-button { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+    .save-status.save-error { color: #ad2518; }
+    .save-status.save-error::before { background: #ff6e5f; }
     .more-button:focus-visible { outline: 2px solid var(--acid); outline-offset: 2px; }
     .more-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--acid); box-shadow: 0 0 7px rgba(201,255,54,.42); transition: transform .18s ease, box-shadow .18s ease; }
     .more-button:hover .more-dot, .more-button[aria-expanded="true"] .more-dot { transform: scale(1.18); box-shadow: 0 0 10px rgba(201,255,54,.62); }
     .tools-panel { position: absolute; z-index: 12; right: 14px; bottom: 60px; width: min(292px,calc(100vw - 28px)); max-height: min(76vh,680px); overflow-y: auto; padding: 14px; border: 2px solid var(--blue-deep); background: var(--paper); color: var(--ink); box-shadow: 6px 6px 0 var(--blue-deep); }
     .tools-panel[hidden] { display: none !important; }
+    .menu-action[hidden] { display: none !important; }
     .tools-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; color: var(--blue); font-size: .82rem; font-weight: 850; letter-spacing: .1em; text-transform: uppercase; }
     .tools-close { width: 30px; height: 30px; border: 1px solid var(--line); background: transparent; color: var(--ink); font-size: 1.15rem; cursor: pointer; }
     .tools-panel .search-wrap { position: relative; padding: 0; margin-bottom: 9px; }
@@ -542,6 +545,7 @@
             <button class="menu-action" id="exportButton" type="button" title="导出备份"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>导出备份</button>
             <button class="menu-action" id="importButton" type="button" title="导入备份"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M5 15v6h14v-6"/></svg>导入备份</button>
           </div>
+          <button class="menu-action" id="retrySaveButton" type="button" hidden>重试保存</button>
           <button class="menu-action" id="themeButton" type="button" title="切换深色主题"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.5 8.5 0 1 0 20.5 15.5Z"/></svg><span id="themeLabel">深色主题</span></button>
           <button class="menu-action" id="lockButton" type="button" title="设置本机密码锁"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M8 11V7a4 4 0 0 1 8 0v4m-9 0h10v9H7z"/></svg><span id="lockLabel">隐私锁</span></button>
           <div class="shortcut-hint">Ctrl / ⌘ + N 新建 · Ctrl / ⌘ + S 保存 · Esc 返回</div>
@@ -557,7 +561,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
         </button>
         <div class="status-group">
-          <p class="save-status" id="saveStatus">已自动保存</p>
+          <p class="save-status" id="saveStatus" role="status" aria-live="polite">正在读取</p>
           <p class="updated-at" id="updatedAt"></p>
         </div>
         <div class="toolbar-buttons">
@@ -610,6 +614,16 @@
     </div>
   </section>
 
+  <section class="lock-screen" id="dataErrorScreen" hidden aria-label="记录读取保护">
+    <div class="lock-card">
+      <h1>记录暂时无法读取。</h1>
+      <p id="dataErrorMessage" role="alert"></p>
+      <p>原数据已保留，应用暂停写入。你可以先导出原始数据，再尝试重新读取。</p>
+      <button class="unlock-button" id="exportRawButton" type="button">导出原始数据</button>
+      <button class="lock-link" id="retryLoadButton" type="button">重新读取</button>
+    </div>
+  </section>
+
   <dialog class="dialog-backdrop" id="lockDialog">
     <form class="dialog-inner" id="lockSetupForm">
       <h2>开启隐私锁</h2>
@@ -623,307 +637,6 @@
     </form>
   </dialog>
 
-  <script type="text/plain" id="legacy-script">
-    (() => {
-      const STORAGE_KEY = 'liubai-memo-v1';
-      const app = document.querySelector('#app');
-      const notesList = document.querySelector('#notesList');
-      const noteCount = document.querySelector('#noteCount');
-      const titleInput = document.querySelector('#titleInput');
-      const contentInput = document.querySelector('#contentInput');
-      const updatedAt = document.querySelector('#updatedAt');
-      const saveStatus = document.querySelector('#saveStatus');
-      const charCount = document.querySelector('#charCount');
-      const pinButton = document.querySelector('#pinButton');
-      const toast = document.querySelector('#toast');
-      let saveTimer;
-      let toastTimer;
-      let deletedNote = null;
-
-      const now = Date.now();
-      const seedNotes = [
-        {
-          id: crypto.randomUUID(),
-          title: '今天要记住的事',
-          content: '给植物浇水\n回复那封邮件\n下班后走一条没走过的路',
-          pinned: true,
-          createdAt: now - 3600000,
-          updatedAt: now - 600000
-        },
-        {
-          id: crypto.randomUUID(),
-          title: '灵感片段',
-          content: '好想法往往不是更复杂，而是让人一眼就明白。',
-          pinned: false,
-          createdAt: now - 86400000,
-          updatedAt: now - 86400000
-        }
-      ];
-
-      let state = loadState();
-
-      function loadState() {
-        try {
-          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-          if (saved?.notes?.length) return saved;
-        } catch (_) {}
-        return { notes: seedNotes, activeId: seedNotes[0].id };
-      }
-
-      function persist() {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      }
-
-      function activeNote() {
-        return state.notes.find(note => note.id === state.activeId) || state.notes[0];
-      }
-
-      function sortedNotes() {
-        return [...state.notes].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt);
-      }
-
-      function escapeHtml(value) {
-        return String(value).replace(/[&<>'"]/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', "'":'&#39;', '"':'&quot;' })[char]);
-      }
-
-      function formatDate(timestamp, long = false) {
-        const date = new Date(timestamp);
-        if (long) return new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' }).format(date);
-        return new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(date);
-      }
-
-      function noteTitle(note) {
-        return note.title.trim() || '无题';
-      }
-
-      function renderList() {
-        notesList.innerHTML = sortedNotes().map(note => `
-          <button class="note-card ${note.id === state.activeId ? 'active' : ''}" type="button" data-note-id="${note.id}" aria-label="打开记录：${escapeHtml(noteTitle(note))}">
-            <span class="note-title">${note.pinned ? '<span class="pin-dot" aria-label="已置顶">●</span>' : ''}${escapeHtml(noteTitle(note))}</span>
-            <span class="note-preview">${escapeHtml(note.content.trim().replace(/\s+/g, ' ') || '空白记录')}</span>
-          </button>
-        `).join('');
-        noteCount.textContent = String(state.notes.length).padStart(2, '0');
-      }
-
-      function renderEditor() {
-        const note = activeNote();
-        if (!note) return;
-        titleInput.value = note.title;
-        contentInput.value = note.content;
-        updatedAt.textContent = `上次编辑 ${formatDate(note.updatedAt)}`;
-        charCount.textContent = `${note.content.replace(/\s/g, '').length} 字`;
-        pinButton.classList.toggle('pinned', note.pinned);
-        pinButton.setAttribute('aria-label', note.pinned ? '取消置顶这条记录' : '置顶这条记录');
-        pinButton.title = note.pinned ? '取消置顶' : '置顶';
-      }
-
-      function render() {
-        renderList();
-        renderEditor();
-      }
-
-      function createNote(prefill = {}) {
-        const timestamp = Date.now();
-        const note = {
-          id: crypto.randomUUID(),
-          title: typeof prefill.title === 'string' ? prefill.title.slice(0, 80) : '',
-          content: typeof prefill.content === 'string' ? prefill.content.slice(0, 12000) : '',
-          pinned: Boolean(prefill.pinned),
-          createdAt: timestamp,
-          updatedAt: timestamp
-        };
-        state.notes.push(note);
-        state.activeId = note.id;
-        persist();
-        render();
-        app.classList.add('editing');
-        titleInput.focus();
-        return note;
-      }
-
-      function updateActiveNote(changes = {}) {
-        const note = activeNote();
-        if (!note) throw new Error('找不到当前记录');
-        if (typeof changes.title === 'string') note.title = changes.title.slice(0, 80);
-        if (typeof changes.content === 'string') note.content = changes.content.slice(0, 12000);
-        if (typeof changes.pinned === 'boolean') note.pinned = changes.pinned;
-        note.updatedAt = Date.now();
-        persist();
-        render();
-        return note;
-      }
-
-      function handleInput() {
-        const note = activeNote();
-        if (!note) return;
-        note.title = titleInput.value;
-        note.content = contentInput.value;
-        note.updatedAt = Date.now();
-        charCount.textContent = `${note.content.replace(/\s/g, '').length} 字`;
-        saveStatus.textContent = '正在保存';
-        clearTimeout(saveTimer);
-        saveTimer = setTimeout(() => {
-          persist();
-          renderList();
-          updatedAt.textContent = `上次编辑 ${formatDate(note.updatedAt)}`;
-          saveStatus.textContent = '已自动保存';
-        }, 240);
-      }
-
-      function deleteActiveNote(showUndo = true) {
-        tagsVisible = false;
-        const index = state.notes.findIndex(note => note.id === state.activeId);
-        if (index < 0) throw new Error('找不到要删除的记录');
-        deletedNote = { note: state.notes[index], index };
-        state.notes.splice(index, 1);
-        if (!state.notes.length) {
-          const blank = {
-            id: crypto.randomUUID(), title: '', content: '', pinned: false,
-            createdAt: Date.now(), updatedAt: Date.now()
-          };
-          state.notes.push(blank);
-        }
-        state.activeId = sortedNotes()[0].id;
-        persist();
-        render();
-        if (showUndo) {
-          toast.classList.add('show');
-          clearTimeout(toastTimer);
-          toastTimer = setTimeout(() => toast.classList.remove('show'), 5000);
-        }
-        return deletedNote.note;
-      }
-
-      document.querySelector('#today').textContent = formatDate(Date.now(), true);
-      document.querySelector('#newNote').addEventListener('click', () => createNote());
-      document.querySelector('#backButton').addEventListener('click', () => app.classList.remove('editing'));
-      document.querySelector('#toolsButton').addEventListener('click', toggleToolsMenu);
-      document.querySelector('#closeTools').addEventListener('click', closeToolsMenu);
-      document.addEventListener('pointerdown', event => {
-        const panel = document.querySelector('#toolsPanel');
-        if (panel.hidden || panel.contains(event.target) || document.querySelector('#toolsButton').contains(event.target)) return;
-        closeToolsMenu();
-      });
-      titleInput.addEventListener('input', handleInput);
-      contentInput.addEventListener('input', handleInput);
-
-      notesList.addEventListener('click', event => {
-        const card = event.target.closest('[data-note-id]');
-        if (!card) return;
-        tagsVisible = false;
-        closeToolsMenu();
-        state.activeId = card.dataset.noteId;
-        persist();
-        render();
-        app.classList.add('editing');
-      });
-
-      pinButton.addEventListener('click', () => {
-        const note = activeNote();
-        updateActiveNote({ pinned: !note.pinned });
-      });
-
-      document.querySelector('#deleteButton').addEventListener('click', () => {
-        deleteActiveNote(true);
-        if (matchMedia('(max-width: 760px)').matches) app.classList.remove('editing');
-      });
-
-      document.querySelector('#undoButton').addEventListener('click', () => {
-        if (!deletedNote) return;
-        const blankOnly = state.notes.length === 1 && !state.notes[0].title && !state.notes[0].content;
-        if (blankOnly) state.notes = [];
-        state.notes.splice(Math.min(deletedNote.index, state.notes.length), 0, deletedNote.note);
-        state.activeId = deletedNote.note.id;
-        deletedNote = null;
-        persist();
-        render();
-        toast.classList.remove('show');
-      });
-
-      async function registerWebMcpTools() {
-        const context = document.modelContext;
-        if (!context?.registerTool) return;
-        const toolDefinitions = [
-          {
-            name: 'list_notes',
-            title: '列出备忘录',
-            description: '读取当前设备中所有备忘录的标题、更新时间和置顶状态。',
-            inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-            annotations: { readOnlyHint: true, untrustedContentHint: true },
-            execute() {
-              return { notes: sortedNotes().map(note => ({ id: note.id, title: noteTitle(note), updatedAt: note.updatedAt, pinned: note.pinned })) };
-            }
-          },
-          {
-            name: 'create_note',
-            title: '新建备忘录',
-            description: '创建一条新备忘录，并在页面中打开它。',
-            inputSchema: {
-              type: 'object',
-              properties: {
-                title: { type: 'string', maxLength: 80 },
-                content: { type: 'string', maxLength: 12000 },
-                pinned: { type: 'boolean' }
-              },
-              additionalProperties: false
-            },
-            annotations: { readOnlyHint: false, untrustedContentHint: false },
-            execute(input) {
-              if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('输入必须是对象');
-              const note = createNote(input);
-              return { id: note.id, title: noteTitle(note), created: true };
-            }
-          },
-          {
-            name: 'update_active_note',
-            title: '更新当前备忘录',
-            description: '修改页面当前打开的备忘录标题、内容或置顶状态。',
-            inputSchema: {
-              type: 'object',
-              properties: {
-                title: { type: 'string', maxLength: 80 },
-                content: { type: 'string', maxLength: 12000 },
-                pinned: { type: 'boolean' }
-              },
-              minProperties: 1,
-              additionalProperties: false
-            },
-            annotations: { readOnlyHint: false, untrustedContentHint: false },
-            execute(input) {
-              if (!input || typeof input !== 'object' || Array.isArray(input) || !Object.keys(input).length) throw new Error('至少提供一项修改');
-              const note = updateActiveNote(input);
-              return { id: note.id, title: noteTitle(note), updated: true };
-            }
-          },
-          {
-            name: 'delete_active_note',
-            title: '删除当前备忘录',
-            description: '删除页面当前打开的备忘录。',
-            inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-            annotations: { readOnlyHint: false, untrustedContentHint: false },
-            execute() {
-              const note = deleteActiveNote(false);
-              return { id: note.id, title: noteTitle(note), deleted: true };
-            }
-          }
-        ];
-
-        const lifecycle = new AbortController();
-        for (const tool of toolDefinitions) {
-          try {
-            await Promise.resolve(context.registerTool(tool, { signal: lifecycle.signal }));
-          } catch (error) {
-            console.warn(`WebMCP tool ${tool.name} could not be registered`, error);
-          }
-        }
-      }
-
-      render();
-      persist();
-      registerWebMcpTools();
-    })();
-  </script>
   <script>
     (() => {
       const STORAGE_KEY = 'liubai-memo-v2';
@@ -954,6 +667,9 @@
       let writeQueue = Promise.resolve();
       let writeVersion = 0;
       let webmcpLifecycle = null;
+      let transactionBusy = false;
+      let unsaved = false;
+      let protectedRaw = {};
 
       const seedNotes = [
         { id: crypto.randomUUID(), title: '今天要记住的事', content: '给植物浇水\n回复那封邮件\n下班后走一条没走过的路', pinned: true, tags: [], checklist: [], mode: 'text', createdAt: Date.now()-3600000, updatedAt: Date.now()-600000 },
@@ -981,7 +697,7 @@
         const notes = Array.isArray(value?.notes) ? value.notes.map(normalizeNote) : [];
         const trash = Array.isArray(value?.trash) ? value.trash.map(normalizeNote) : [];
         return {
-          notes: notes.length || trash.length ? notes : seedNotes.map(normalizeNote),
+          notes,
           trash,
           activeId: typeof value?.activeId === 'string' ? value.activeId : (notes[0]?.id || seedNotes[0].id),
           theme: value?.theme === 'dark' ? 'dark' : 'light'
@@ -989,12 +705,14 @@
       }
 
       function loadPlainState() {
-        try {
-          const current = localStorage.getItem(STORAGE_KEY);
-          if (current) return normalizeState(JSON.parse(current));
-          const legacy = localStorage.getItem(LEGACY_KEY);
-          if (legacy) return normalizeState(JSON.parse(legacy));
-        } catch (_) {}
+        const current = localStorage.getItem(STORAGE_KEY);
+        const legacy = localStorage.getItem(LEGACY_KEY);
+        const serialized = current !== null ? current : legacy;
+        if (serialized !== null) {
+          const parsed = JSON.parse(serialized);
+          validateImport(parsed);
+          return normalizeState(parsed);
+        }
         return normalizeState({ notes: seedNotes, activeId: seedNotes[0].id });
       }
 
@@ -1030,17 +748,21 @@
         const iv = base64ToBytes(record.iv);
         const key = await deriveEncryptionKey(password, salt);
         const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, base64ToBytes(record.data));
-        return { key, salt, value: normalizeState(JSON.parse(decoder.decode(plain))) };
+        const value = JSON.parse(decoder.decode(plain));
+        validateImport(value);
+        return { key, salt, value: normalizeState(value) };
       }
 
-      function persist() {
+      function persist(candidate = state) {
         if (!state) return Promise.reject(new Error('备忘录尚未解锁'));
-        const snapshot = JSON.stringify(state);
+        const snapshot = JSON.stringify(candidate);
         const sequence = ++writeVersion;
+        const key = secureKey;
+        unsaved = true;
+        setSaveStatus('正在保存');
         writeQueue = writeQueue.catch(() => {}).then(async () => {
-          if (sequence !== writeVersion) return;
-          if (secureKey) {
-            const encrypted = await encryptState(secureKey, JSON.parse(snapshot));
+          if (key) {
+            const encrypted = await encryptState(key, JSON.parse(snapshot));
             localStorage.setItem(SECURE_KEY, encrypted);
             localStorage.removeItem(STORAGE_KEY);
             localStorage.removeItem(LEGACY_KEY);
@@ -1048,15 +770,29 @@
             localStorage.setItem(STORAGE_KEY, snapshot);
             localStorage.removeItem(LEGACY_KEY);
           }
+          if (sequence === writeVersion) {
+            unsaved = false;
+            setSaveStatus('已保存到本机');
+          }
+        }).catch(error => {
+          if (sequence === writeVersion) {
+            unsaved = true;
+            setSaveStatus('尚未保存 · 请重试或导出备份');
+          }
+          throw error;
         });
         return writeQueue;
       }
 
       function setSaveStatus(message) {
         document.querySelector('#saveStatus').textContent = message;
+        document.querySelector('#saveStatus').classList.toggle('save-error', message.startsWith('尚未保存'));
+        document.querySelector('#retrySaveButton').hidden = !message.startsWith('尚未保存');
       }
 
       function scheduleSave() {
+        ++writeVersion;
+        unsaved = true;
         setSaveStatus('正在保存');
         clearTimeout(saveTimer);
         saveTimer = setTimeout(async () => {
@@ -1067,9 +803,8 @@
               document.querySelector('#updatedAt').textContent = `上次编辑 ${formatDate(note.updatedAt)}`;
               renderList();
             }
-            setSaveStatus('已自动保存');
           } catch (_) {
-            setSaveStatus('保存失败');
+            // persist reports the failure and retains the current in-memory edits.
           }
         }, 260);
       }
@@ -1079,7 +814,6 @@
         if (!state) return;
         setSaveStatus('正在保存');
         await persist();
-        setSaveStatus('已自动保存');
       }
 
       function activeNote() {
@@ -1235,6 +969,7 @@
       }
 
       function createNote(prefill = {}) {
+        if (transactionBusy) throw new Error('正在保存或导入，请稍后再试');
         const timestamp = Date.now();
         const note = normalizeNote({ ...prefill, id: crypto.randomUUID(), createdAt: timestamp, updatedAt: timestamp });
         state.notes.push(note);
@@ -1250,6 +985,7 @@
       }
 
       function updateActiveNote(changes = {}) {
+        if (transactionBusy) throw new Error('正在保存或导入，请稍后再试');
         const note = activeNote();
         if (!note || currentView === 'trash') throw new Error('当前没有可编辑的记录');
         Object.assign(note, changes);
@@ -1284,6 +1020,7 @@
       }
 
       function deleteActiveNote(showUndo = true) {
+        if (transactionBusy) throw new Error('正在保存或导入，请稍后再试');
         const index = state.notes.findIndex(note => note.id === state.activeId);
         if (index < 0) return null;
         const [note] = state.notes.splice(index, 1);
@@ -1295,7 +1032,7 @@
         currentView = 'notes';
         render();
         persist().catch(() => {});
-        if (showUndo) showToast('记录已移到最近删除，可保留 30 天。', true);
+        if (showUndo) showToast('已在当前列表移到最近删除，保存状态见上方。', true);
         return note;
       }
 
@@ -1310,7 +1047,7 @@
         currentView = 'notes';
         render();
         persist().catch(() => {});
-        showToast('记录已恢复');
+        showToast('已恢复到当前列表，保存状态见上方');
       }
 
       function permanentlyDelete(noteId = state.activeId) {
@@ -1341,6 +1078,7 @@
       }
 
       function exportBackup() {
+        if (!state || transactionBusy) return;
         if (!confirm('将导出当前全部记录为 JSON 文件。备份文件不加密，请妥善保存。继续吗？')) return;
         const data = { app: 'liubai-memo', version: 2, exportedAt: new Date().toISOString(), notes: state.notes, trash: state.trash, theme: state.theme };
         const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -1353,34 +1091,79 @@
 
       function validateImport(data) {
         if (!data || typeof data !== 'object' || (!Array.isArray(data.notes) && !Array.isArray(data.trash))) throw new Error('文件格式不是留白备忘录备份');
+        if (data.app !== undefined && data.app !== 'liubai-memo') throw new Error('这不是留白备忘录的数据');
+        if (data.version !== undefined && ![1, 2].includes(data.version)) throw new Error('数据版本暂不支持，请使用对应版本的留白打开');
+        if (data.notes !== undefined && !Array.isArray(data.notes) || data.trash !== undefined && !Array.isArray(data.trash)) throw new Error('记录列表格式不正确');
         if ((data.notes?.length || 0) + (data.trash?.length || 0) > 5000) throw new Error('备份记录数量过多');
+        const ids = new Set();
+        for (const note of [...(data.notes || []), ...(data.trash || [])]) {
+          if (!note || typeof note !== 'object' || Array.isArray(note)) throw new Error('记录格式不正确');
+          if (note.id !== undefined && (typeof note.id !== 'string' || !note.id)) throw new Error('记录 ID 不正确');
+          if (note.id && ids.has(note.id)) throw new Error('数据中存在重复 ID，请先保留原文件并检查重复记录');
+          if (note.id) ids.add(note.id);
+          if (note.title !== undefined && typeof note.title !== 'string' || note.content !== undefined && typeof note.content !== 'string') throw new Error('标题或正文格式不正确');
+          if ((note.title?.length || 0) > 80 || (note.content?.length || 0) > 12000) throw new Error('记录文字超过当前版本上限，未截断或导入，请保留原文件');
+          if (note.tags !== undefined && (!Array.isArray(note.tags) || note.tags.length > 16 || note.tags.some(tag => typeof tag !== 'string'))) throw new Error('标签格式或数量不正确');
+          if (note.checklist !== undefined && (!Array.isArray(note.checklist) || note.checklist.length > 300 || note.checklist.some(item => !item || typeof item.text !== 'string' || item.text.length > 500))) throw new Error('清单格式或长度超出上限，未导入');
+        }
         return { notes: (data.notes || []).map(normalizeNote), trash: (data.trash || []).map(normalizeNote) };
       }
 
       async function importBackup(file) {
-        if (!file) return;
+        if (!file || transactionBusy || !state) return;
         if (file.size > 5 * 1024 * 1024) throw new Error('备份文件不能超过 5 MB');
         let parsed;
         try { parsed = JSON.parse(await file.text()); }
         catch (_) { throw new Error('无法读取这个文件，请选择有效的备忘录 JSON 备份。'); }
         const data = validateImport(parsed);
-        if (!confirm(`导入 ${data.notes.length} 条记录和 ${data.trash.length} 条最近删除记录？同 ID 记录会更新，其余记录会合并保留。`)) return;
-        const mergeById = (existing, incoming) => {
-          const map = new Map(existing.map(note => [note.id, note]));
-          incoming.forEach(note => map.set(note.id, note));
-          return [...map.values()];
-        };
-        state.notes = mergeById(state.notes, data.notes);
-        state.trash = mergeById(state.trash, data.trash);
-        state.activeId = data.notes[0]?.id || state.notes[0]?.id || '';
-        openNotesView();
-        await persist();
-        showToast('备份已导入');
+        if (transactionBusy || !state) throw new Error('页面状态已改变，请完成当前操作后重新导入');
+        const existingIds = new Set([...state.notes, ...state.trash].map(note => note.id));
+        const conflicts = [...data.notes, ...data.trash].filter(note => existingIds.has(note.id)).length;
+        if (!confirm(`导入 ${data.notes.length} 条记录和 ${data.trash.length} 条最近删除记录？其中 ${conflicts} 条 ID 已存在，将保留本机版本。最近删除中超过 30 天的记录不会恢复。`)) return;
+        setTransactionBusy(true);
+        try {
+          await flushSave();
+          const candidate = mergeImport(state, data);
+          await persist(candidate);
+          state = candidate;
+          deletedNote = null;
+          openNotesView();
+          showToast('备份已导入，冲突记录保留本机版本');
+        } finally { setTransactionBusy(false); }
+      }
+
+      function mergeImport(current, incoming) {
+        const candidate = JSON.parse(JSON.stringify(current));
+        const ids = new Set([...candidate.notes, ...candidate.trash].map(note => note.id));
+        for (const group of ['notes', 'trash']) {
+          for (const note of incoming[group]) {
+            if (ids.has(note.id)) continue;
+            ids.add(note.id);
+            if (group === 'trash' && (!Number.isFinite(note.deletedAt) || note.deletedAt <= Date.now() - MAX_TRASH_AGE)) continue;
+            const copy = { ...note };
+            if (group === 'notes') delete copy.deletedAt;
+            candidate[group].push(copy);
+          }
+        }
+        if (candidate.notes.length + candidate.trash.length > 5000) throw new Error('合并后记录超过 5000 条，未导入');
+        return candidate;
+      }
+
+      function setTransactionBusy(busy) {
+        transactionBusy = busy;
+        app.inert = busy;
       }
 
       async function lockApp() {
+        if (transactionBusy) return;
         if (!localStorage.getItem(SECURE_KEY)) return;
-        if (state) await flushSave().catch(() => {});
+        setTransactionBusy(true);
+        try {
+          if (state) await flushSave();
+        } catch (_) {
+          showToast('尚未保存，暂未锁定。请重试保存或导出备份。');
+          return;
+        } finally { setTransactionBusy(false); }
         webmcpLifecycle?.abort();
         secureKey = null;
         secureSalt = null;
@@ -1393,6 +1176,8 @@
       }
 
       async function unlockApp(password, disable = false) {
+        if (transactionBusy) return false;
+        setTransactionBusy(true);
         try {
           const result = await decryptState(password, localStorage.getItem(SECURE_KEY));
           state = result.value;
@@ -1404,6 +1189,8 @@
             localStorage.removeItem(SECURE_KEY);
           }
           cleanExpiredTrash();
+          unsaved = false;
+          setSaveStatus('已保存到本机');
           document.body.classList.remove('locked');
           lockScreen.hidden = true;
           render();
@@ -1412,9 +1199,12 @@
           if (disable) showToast('密码锁已关闭');
           return true;
         } catch (_) {
+          state = null;
+          secureKey = null;
+          secureSalt = null;
           document.querySelector('#lockError').textContent = '密码不正确，或此浏览器不支持本机加密。';
           return false;
-        }
+        } finally { setTransactionBusy(false); }
       }
 
       function setupLock() {
@@ -1458,9 +1248,9 @@
         webmcpLifecycle = lifecycle;
         const definitions = [
           { name: 'list_notes', title: '列出备忘录', description: '读取当前设备中的备忘录标题、更新时间和标签。', inputSchema: { type:'object', properties:{}, additionalProperties:false }, annotations:{ readOnlyHint:true, untrustedContentHint:true }, execute() { if (!state) throw new Error('请先解锁备忘录'); return { notes: state.notes.map(note => ({ id:note.id, title:noteTitle(note), updatedAt:note.updatedAt, pinned:note.pinned, tags:note.tags })) }; } },
-          { name: 'create_note', title: '新建备忘录', description: '创建一条备忘录并在页面中打开。', inputSchema: { type:'object', properties:{ title:{type:'string',maxLength:80}, content:{type:'string',maxLength:12000}, pinned:{type:'boolean'}, tags:{type:'array',items:{type:'string',maxLength:40},maxItems:16} }, additionalProperties:false }, annotations:{ readOnlyHint:false, untrustedContentHint:false }, execute(input) { if (!state) throw new Error('请先解锁备忘录'); return { id:createNote(input).id, created:true }; } },
-          { name: 'update_active_note', title: '更新当前备忘录', description: '更新页面当前打开的备忘录。', inputSchema: { type:'object', properties:{ title:{type:'string',maxLength:80}, content:{type:'string',maxLength:12000}, pinned:{type:'boolean'}, tags:{type:'array',items:{type:'string'},maxItems:16} }, minProperties:1, additionalProperties:false }, annotations:{ readOnlyHint:false, untrustedContentHint:false }, execute(input) { if (!state || !Object.keys(input || {}).length) throw new Error('没有可更新的内容或尚未解锁'); return { id:updateActiveNote(input).id, updated:true }; } },
-          { name: 'delete_active_note', title: '移到最近删除', description: '将当前备忘录移到最近删除，保留 30 天。', inputSchema: { type:'object', properties:{}, additionalProperties:false }, annotations:{ readOnlyHint:false, untrustedContentHint:false }, execute() { if (!state) throw new Error('请先解锁备忘录'); const note=deleteActiveNote(false); if(!note) throw new Error('没有当前记录'); return { id:note.id, deleted:true }; } }
+          { name: 'create_note', title: '新建备忘录', description: '创建一条备忘录并在页面中打开。', inputSchema: { type:'object', properties:{ title:{type:'string',maxLength:80}, content:{type:'string',maxLength:12000}, pinned:{type:'boolean'}, tags:{type:'array',items:{type:'string',maxLength:40},maxItems:16} }, additionalProperties:false }, annotations:{ readOnlyHint:false, untrustedContentHint:false }, async execute(input) { if (!state) throw new Error('请先解锁备忘录'); const note=createNote(input); await flushSave(); return { id:note.id, created:true }; } },
+          { name: 'update_active_note', title: '更新当前备忘录', description: '更新页面当前打开的备忘录。', inputSchema: { type:'object', properties:{ title:{type:'string',maxLength:80}, content:{type:'string',maxLength:12000}, pinned:{type:'boolean'}, tags:{type:'array',items:{type:'string'},maxItems:16} }, minProperties:1, additionalProperties:false }, annotations:{ readOnlyHint:false, untrustedContentHint:false }, async execute(input) { if (!state || !Object.keys(input || {}).length) throw new Error('没有可更新的内容或尚未解锁'); const note=updateActiveNote(input); await flushSave(); return { id:note.id, updated:true }; } },
+          { name: 'delete_active_note', title: '移到最近删除', description: '将当前备忘录移到最近删除，保留 30 天。', inputSchema: { type:'object', properties:{}, additionalProperties:false }, annotations:{ readOnlyHint:false, untrustedContentHint:false }, async execute() { if (!state) throw new Error('请先解锁备忘录'); const note=deleteActiveNote(false); if(!note) throw new Error('没有当前记录'); await flushSave(); return { id:note.id, deleted:true }; } }
         ];
         for (const tool of definitions) {
           try { await Promise.resolve(context.registerTool(tool, { signal:lifecycle.signal })); }
@@ -1544,6 +1334,10 @@
         note.checklist.splice(Number(row.dataset.checkIndex),1); note.updatedAt=Date.now(); renderChecklist(note); scheduleSave();
       });
       document.querySelector('#exportButton').addEventListener('click', exportBackup);
+      document.querySelector('#retrySaveButton').addEventListener('click', async () => {
+        try { await flushSave(); showToast('已保存到本机'); }
+        catch (_) { showToast('仍未保存，请导出备份保留当前内容'); }
+      });
       document.querySelector('#importButton').addEventListener('click', () => { closeToolsMenu(); document.querySelector('#importInput').click(); });
       document.querySelector('#importInput').addEventListener('change', async event => {
         try { await importBackup(event.target.files[0]); }
@@ -1555,11 +1349,16 @@
       document.querySelector('#cancelLock').addEventListener('click', () => document.querySelector('#lockDialog').close());
       document.querySelector('#lockSetupForm').addEventListener('submit', async event => {
         event.preventDefault();
+        if (transactionBusy || !state) return;
         const password=document.querySelector('#newPassword').value;
         const confirmation=document.querySelector('#confirmPassword').value;
         if(password.length<8) { document.querySelector('#setupError').textContent='密码至少需要 8 位。'; return; }
         if(password!==confirmation) { document.querySelector('#setupError').textContent='两次输入的密码不一致。'; return; }
+        setTransactionBusy(true);
+        const submit = event.submitter;
+        if (submit) submit.disabled = true;
         try {
+          await flushSave();
           const salt=crypto.getRandomValues(new Uint8Array(16));
           const key=await deriveEncryptionKey(password,salt);
           secureKey=key;
@@ -1570,8 +1369,12 @@
           localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(LEGACY_KEY);
           document.querySelector('#lockDialog').close();
           document.querySelector('#newPassword').value=''; document.querySelector('#confirmPassword').value='';
-          lockApp();
-        } catch(error) { secureKey=null; secureSalt=null; document.querySelector('#setupError').textContent=error.message || '无法开启加密，请检查浏览器设置。'; }
+        } catch(error) {
+          document.querySelector('#setupError').textContent=error.message || '无法开启加密，请检查浏览器设置。';
+          if (!localStorage.getItem(SECURE_KEY)) { secureKey=null; secureSalt=null; }
+          return;
+        } finally { setTransactionBusy(false); if(submit) submit.disabled = false; }
+        await lockApp();
       });
       document.querySelector('#unlockForm').addEventListener('submit', async event => { event.preventDefault(); await unlockApp(document.querySelector('#unlockPassword').value); });
       document.querySelector('#disableLockButton').addEventListener('click', async () => {
@@ -1580,6 +1383,7 @@
         await unlockApp(password,true);
       });
       document.addEventListener('keydown', async event => {
+        if (transactionBusy) { if ((event.ctrlKey || event.metaKey) && ['n','s'].includes(event.key.toLowerCase())) event.preventDefault(); return; }
         const command = event.ctrlKey || event.metaKey;
         if(command && event.key.toLowerCase()==='n') { event.preventDefault(); if(state) createNote(); }
         if(command && event.key.toLowerCase()==='s') { event.preventDefault(); if(state) { try { await flushSave(); showToast('已保存'); } catch(_) { showToast('保存失败'); } } }
@@ -1591,16 +1395,53 @@
       });
 
       async function initialize() {
-        const encrypted=localStorage.getItem(SECURE_KEY);
-        if(encrypted) {
-          document.body.classList.add('locked'); lockScreen.hidden=false;
-          setTimeout(()=>document.querySelector('#unlockPassword').focus(),50);
+        state = null;
+        protectedRaw = {};
+        try {
+          for (const key of [STORAGE_KEY, LEGACY_KEY, SECURE_KEY]) protectedRaw[key] = localStorage.getItem(key);
+          const encrypted = protectedRaw[SECURE_KEY];
+          document.querySelector('#dataErrorScreen').hidden = true;
+          if (encrypted !== null) {
+            const record = JSON.parse(encrypted);
+            if (record.version !== 1 || !record.salt || !record.iv || !record.data) throw new Error('加密记录格式暂时无法读取，请保留原始数据');
+            document.body.classList.add('locked'); lockScreen.hidden=false;
+            setTimeout(()=>document.querySelector('#unlockPassword').focus(),50);
+            return;
+          }
+          state=loadPlainState(); cleanExpiredTrash(); render();
+        } catch (error) {
+          state = null;
+          webmcpLifecycle?.abort();
+          document.body.classList.add('locked');
+          lockScreen.hidden = true;
+          document.querySelector('#dataErrorScreen').hidden = false;
+          document.querySelector('#dataErrorMessage').textContent = error.message || '当前浏览器无法访问本机存储';
           return;
         }
-        state=loadPlainState(); cleanExpiredTrash(); render();
+        document.body.classList.remove('locked');
+        lockScreen.hidden = true;
         await persist().catch(()=>{});
         registerWebMcpTools();
       }
+
+      document.querySelector('#retryLoadButton').addEventListener('click', initialize);
+      document.querySelector('#exportRawButton').addEventListener('click', () => {
+        if (!Object.values(protectedRaw).some(value => value !== null && value !== undefined)) {
+          alert('浏览器未允许读取任何原始数据，请先检查存储权限。'); return;
+        }
+        const blob = new Blob([JSON.stringify({ app:'liubai-raw-rescue', raw:protectedRaw }, null, 2)], {type:'application/json'});
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = url; anchor.download = '留白-原始数据救援.json';
+        document.body.append(anchor); anchor.click(); anchor.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden' && state && unsaved && !transactionBusy) flushSave().catch(() => {});
+      });
+      window.addEventListener('beforeunload', event => {
+        if (unsaved || transactionBusy) { event.preventDefault(); event.returnValue = ''; }
+      });
 
       initialize();
     })();
