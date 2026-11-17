@@ -11,7 +11,10 @@ assert(!html.includes('legacy-script'));
 script = script.replace(/      initialize\(\);\s*\}\)\(\);\s*$/, `
   registerWebMcpTools = () => {};
   globalThis.api = { initialize, normalizeState, validateImport, mergeImport, persist,
-    importBackup, lockApp, unlockApp, deriveEncryptionKey, decryptState, scheduleSave, flushSave,
+    async importBackup(file) { await importBackup(file); if(pendingImport?.data) await commitImport(pendingImport.data); },
+    commitImport, previewImport, encodeBackup, decodeBackup, backupSnapshot, openBackupPage, downloadBackup,
+    pending() { return pendingImport; },
+    lockApp, unlockApp, deriveEncryptionKey, decryptState, scheduleSave, flushSave,
     set(v) { state = v; }, get() { return state; }, busy() { return transactionBusy; },
     dirty() { return unsaved; }, queued() { return writeQueue; },
     encryption(key, salt) { secureKey = key; secureSalt = salt; }
@@ -23,14 +26,14 @@ function harness(entries = {}) {
   const el = id => {
     if (!elements.has(id)) elements.set(id, { hidden:false, value:'', textContent:'',
       classList:{add(){},remove(){},toggle(){}},addEventListener(){},setAttribute(){},
-      querySelector(s){return el(id+s)},querySelectorAll(){return []},focus(){},close(){},showModal(){} });
+      querySelector(s){return el(id+s)},querySelectorAll(){return []},focus(){},close(){this.open=false},showModal(){this.open=true},append(){},click(){},remove(){} });
     return elements.get(id);
   };
-  const document = {querySelector:el,addEventListener(){},body:el('body')};
+  const document = {querySelector:el,createElement:tag=>el('created-'+tag),addEventListener(){},body:el('body')};
   const storage = {getItem:k=>memory.has(k)?memory.get(k):null,
     setItem(k,v){if(++writes===failAt)throw Error('quota');memory.set(k,v)}, removeItem:k=>memory.delete(k)};
   const ctx=vm.createContext({document,window:{addEventListener(){}},localStorage:storage,
-    crypto:webcrypto,TextEncoder,TextDecoder,console,setTimeout,clearTimeout,
+    crypto:webcrypto,TextEncoder,TextDecoder,console,setTimeout,clearTimeout,Blob,URL:{createObjectURL:()=> 'blob:fixture',revokeObjectURL(){}},
     btoa:s=>Buffer.from(s,'binary').toString('base64'),atob:s=>Buffer.from(s,'base64').toString('binary'),
     confirm:()=>true,alert(){},AbortController});
   vm.runInContext(script,ctx);
@@ -80,4 +83,41 @@ async function main(){
   h.api.scheduleSave();assert(h.api.dirty());await h.api.flushSave();assert(!h.api.dirty());
   console.log('PASS ordered writes keep latest revision and flush pending edits');
 }
-main().catch(error=>{console.error(error);process.exitCode=1});
+async function backupTests(){
+  let h=harness();h.api.set(state([note('private','sensitive fixture')],[{...note('trash'),deletedAt:Date.now()}]));
+  const snapshot=h.api.backupSnapshot(),password='independent-backup-password';
+  const encrypted=await h.api.encodeBackup(snapshot,password);
+  assert(!JSON.stringify(encrypted).includes('sensitive fixture'));
+  const decoded=await h.api.decodeBackup(encrypted,password);
+  assert.equal(JSON.stringify(decoded),JSON.stringify(snapshot));
+  const another=await h.api.encodeBackup(snapshot,password);
+  assert.notEqual(encrypted.salt,another.salt);assert.notEqual(encrypted.iv,another.iv);
+  console.log('PASS portable encrypted backup round trip; fresh salt and IV; no plaintext in envelope');
+  await assert.rejects(h.api.decodeBackup(encrypted,'wrong-password'),/密码|损坏/);
+  const cipher=Buffer.from(encrypted.data,'base64');cipher[0]^=1;
+  await assert.rejects(h.api.decodeBackup({...encrypted,data:cipher.toString('base64')},password),/密码|损坏/);
+  await assert.rejects(h.api.decodeBackup({...encrypted,iterations:999999999},password),/参数/);
+  await assert.rejects(h.api.decodeBackup({...encrypted,version:99},password),/版本/);
+  assert.equal(h.memory.size,0);
+  console.log('PASS wrong password, tampered ciphertext and unsupported envelope leave storage untouched');
+  const incoming=h.api.validateImport(state([{...note('trash'),content:'restored'}],[{...note('private'),deletedAt:Date.now()}]));
+  const original=h.api.get();
+  let merged=h.api.mergeImport(original,incoming,'replace');
+  assert.equal(merged.notes[0].id,'trash');assert.equal(merged.trash[0].id,'private');assert.equal(merged.notes.length,1);
+  assert.equal(original.notes[0].id,'private');
+  merged=h.api.mergeImport(original,incoming,'copy');
+  assert.equal(merged.notes.length,2);assert.equal(merged.trash.length,2);
+  assert.equal(new Set([...merged.notes,...merged.trash].map(n=>n.id)).size,4);
+  console.log('PASS replace moves cross-list state; copy assigns unique IDs without mutating source');
+  const fresh=harness();fresh.api.set(state());await fresh.api.commitImport(fresh.api.validateImport(decoded));
+  assert.equal(fresh.api.get().notes[0].content,'sensitive fixture');assert.equal(fresh.api.get().trash.length,1);
+  console.log('PASS encrypted file can be decoded and restored into a separate empty space');
+  h=harness();h.api.set(state([note('a')]));h.api.previewImport({app:'liubai-memo',version:2,...state([note('a')])});
+  assert.equal(h.api.pending().data.notes[0].id,'a');assert.equal(h.memory.size,0);
+  h.api.openBackupPage('home');assert.equal(h.api.pending(),null);assert.equal(h.memory.size,0);
+  h.api.openBackupPage('encrypt');assert.equal(h.memory.size,0);
+  h.api.downloadBackup(h.api.backupSnapshot(),false);
+  assert.equal(JSON.parse(h.memory.get('liubai-memo-last-export-v1')).encrypted,false);
+  console.log('PASS preview/cancel/export setup do not write notes or export metadata; download records only initiation');
+}
+main().then(backupTests).catch(error=>{console.error(error);process.exitCode=1});

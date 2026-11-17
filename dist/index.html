@@ -541,10 +541,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="m4 6 2 2 4-4M4 13l2 2 4-4m4-5h6m-6 7h6m-6 7h6"/></svg><span>清单</span>
           </button>
           <div class="tools-divider"></div>
-          <div class="tools-pair">
-            <button class="menu-action" id="exportButton" type="button" title="导出备份"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg>导出备份</button>
-            <button class="menu-action" id="importButton" type="button" title="导入备份"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M5 15v6h14v-6"/></svg>导入备份</button>
-          </div>
+          <button class="menu-action" id="dataButton" type="button">数据与备份</button>
           <button class="menu-action" id="retrySaveButton" type="button" hidden>重试保存</button>
           <button class="menu-action" id="themeButton" type="button" title="切换深色主题"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.5 8.5 0 1 0 20.5 15.5Z"/></svg><span id="themeLabel">深色主题</span></button>
           <button class="menu-action" id="lockButton" type="button" title="设置本机密码锁"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M8 11V7a4 4 0 0 1 8 0v4m-9 0h10v9H7z"/></svg><span id="lockLabel">隐私锁</span></button>
@@ -637,6 +634,26 @@
     </form>
   </dialog>
 
+  <dialog class="dialog-backdrop" id="backupDialog" aria-labelledby="backupTitle">
+    <div class="dialog-inner">
+      <div class="backup-heading"><span>数据与备份</span><button type="button" class="tools-close" id="closeBackup" aria-label="关闭数据面板">×</button></div>
+      <div id="backupContent"></div>
+      <p id="backupError" class="lock-error" role="alert"></p>
+    </div>
+  </dialog>
+  <style>
+    .backup-heading { display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; color:var(--muted); font-size:.875rem; }
+    .backup-stats { display:flex; gap:32px; border-block:1px solid var(--line); padding:14px 0; margin:20px 0; }
+    .backup-stats strong { display:block; color:var(--blue); font-size:1.5rem; }
+    .backup-stats span, .backup-hint { font-size:.875rem; color:var(--muted); }
+    .backup-actions { display:grid; gap:8px; margin-top:20px; }
+    .backup-actions button { min-height:44px; padding:10px 14px; border:1px solid var(--line); background:transparent; color:var(--ink); text-align:left; cursor:pointer; }
+    .backup-actions .primary { background:var(--acid); color:var(--blue-deep); border-color:var(--blue-deep); }
+    .backup-conflicts { max-height:130px; overflow:auto; padding-left:20px; color:var(--muted); font-size:.875rem; }
+    #backupDialog { max-height:calc(100dvh - 32px); overflow:auto; }
+    #backupDialog select { background:var(--paper); color:var(--ink); }
+  </style>
+
   <script>
     (() => {
       const STORAGE_KEY = 'liubai-memo-v2';
@@ -670,6 +687,8 @@
       let transactionBusy = false;
       let unsaved = false;
       let protectedRaw = {};
+      let pendingImport = null;
+      const BACKUP_META_KEY = 'liubai-memo-last-export-v1';
 
       const seedNotes = [
         { id: crypto.randomUUID(), title: '今天要记住的事', content: '给植物浇水\n回复那封邮件\n下班后走一条没走过的路', pinned: true, tags: [], checklist: [], mode: 'text', createdAt: Date.now()-3600000, updatedAt: Date.now()-600000 },
@@ -1079,14 +1098,78 @@
 
       function exportBackup() {
         if (!state || transactionBusy) return;
-        if (!confirm('将导出当前全部记录为 JSON 文件。备份文件不加密，请妥善保存。继续吗？')) return;
-        const data = { app: 'liubai-memo', version: 2, exportedAt: new Date().toISOString(), notes: state.notes, trash: state.trash, theme: state.theme };
-        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        openBackupPage('home');
+      }
+
+      function backupSnapshot() {
+        if (!state) throw new Error('请先解锁备忘录');
+        const data = JSON.parse(JSON.stringify({ app:'liubai-memo', version:2, exportedAt:new Date().toISOString(), notes:state.notes, trash:state.trash, theme:state.theme }));
+        validateImport(data);
+        if (encoder.encode(JSON.stringify(data)).length > 5 * 1024 * 1024) throw new Error('记录超过 5 MB，暂无法生成可导入的备份');
+        return data;
+      }
+
+      async function encodeBackup(data, password) {
+        if (typeof password !== 'string' || password.length < 8) throw new Error('备份密码至少需要 8 位');
+        validateImport(data);
+        const plain = encoder.encode(JSON.stringify(data));
+        if (plain.length > 5 * 1024 * 1024) throw new Error('备份内容不能超过 5 MB');
+        const salt = crypto.getRandomValues(new Uint8Array(16));
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const key = await deriveEncryptionKey(password, salt);
+        const cipher = await crypto.subtle.encrypt({name:'AES-GCM',iv}, key, plain);
+        return {app:'liubai-backup',version:1,kdf:'PBKDF2-SHA256',iterations:310000,cipher:'AES-GCM-256',salt:bytesToBase64(salt),iv:bytesToBase64(iv),data:bytesToBase64(new Uint8Array(cipher))};
+      }
+
+      async function decodeBackup(record, password) {
+        if (!record || record.app !== 'liubai-backup' || record.version !== 1 || record.kdf !== 'PBKDF2-SHA256' || record.iterations !== 310000 || record.cipher !== 'AES-GCM-256') throw new Error('加密备份版本或参数不支持');
+        if (typeof record.salt !== 'string' || typeof record.iv !== 'string' || typeof record.data !== 'string' || record.data.length > 8 * 1024 * 1024) throw new Error('加密备份格式不正确');
+        let salt, iv, cipher;
+        try { salt=base64ToBytes(record.salt); iv=base64ToBytes(record.iv); cipher=base64ToBytes(record.data); }
+        catch (_) { throw new Error('加密备份已损坏'); }
+        if (salt.length !== 16 || iv.length !== 12 || cipher.length < 16 || cipher.length > 5 * 1024 * 1024 + 16) throw new Error('加密备份长度不正确');
+        const key = await deriveEncryptionKey(password, salt);
+        let plain;
+        try { plain = await crypto.subtle.decrypt({name:'AES-GCM',iv},key,cipher); }
+        catch (_) { throw new Error('备份密码不正确，或文件已损坏。原记录未改变。'); }
+        let parsed;
+        try { parsed = JSON.parse(decoder.decode(plain)); }
+        catch (_) { throw new Error('备份内容无法读取'); }
+        validateImport(parsed);
+        return parsed;
+      }
+
+      function downloadBackup(data, encrypted) {
+        const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
         const url = URL.createObjectURL(blob);
         const anchor = document.createElement('a');
-        anchor.href = url; anchor.download = `留白备忘录-${new Date().toISOString().slice(0,10)}.json`;
-        document.body.append(anchor); anchor.click(); anchor.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        try {
+          anchor.href=url; anchor.download=`留白-${encrypted?'加密备份':'明文备份'}-${new Date().toISOString().slice(0,10)}.json`;
+          document.body.append(anchor); anchor.click();
+          try { localStorage.setItem(BACKUP_META_KEY,JSON.stringify({at:Date.now(),encrypted})); } catch (_) {}
+        } finally { anchor.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000); }
+      }
+
+      function showBackupContent(html) {
+        const dialog = document.querySelector('#backupDialog');
+        document.querySelector('#backupContent').innerHTML=html;
+        document.querySelector('#backupError').textContent='';
+        if (!dialog.open) { closeToolsMenu(); dialog.showModal(); }
+      }
+
+      function openBackupPage(page) {
+        if (!state || transactionBusy) return;
+        pendingImport=null;
+        if (page==='home') {
+          let meta;
+          try { meta=JSON.parse(localStorage.getItem(BACKUP_META_KEY)); } catch (_) {}
+          const date=Number.isFinite(meta?.at)?`最近发起导出：${formatDate(meta.at)}（${meta.encrypted?'加密':'明文'}）`:'尚未发起导出';
+          showBackupContent(`<h2 id="backupTitle">留在本机，也能带走。</h2><p>记录保存在当前浏览器的本机空间。网页与桌面文件可能使用不同空间。</p><div class="backup-stats"><span><strong>${state.notes.length}</strong>记录</span><span><strong>${state.trash.length}</strong>最近删除</span></div><p class="backup-hint">${date}<br>发起下载不代表已确认文件落盘，请检查下载位置。复制应用文件不会带走记录。</p><div class="backup-actions"><button class="primary" data-backup="encrypt">导出加密备份</button><button data-backup="import">导入备份</button><button data-backup="plain">导出明文</button></div>`);
+        } else if (page==='encrypt') {
+          showBackupContent(`<h2 id="backupTitle">给备份一个密码。</h2><p>这是独立的备份密码，与本机隐私锁分开使用。请另行保存，忘记后无法打开此文件。</p><form id="backupExportForm"><label for="backupPassword">备份密码（至少 8 位）</label><input class="lock-input" id="backupPassword" type="password" minlength="8" required autocomplete="new-password"><label for="backupConfirm">再次输入</label><input class="lock-input" id="backupConfirm" type="password" minlength="8" required autocomplete="new-password"><div class="backup-actions"><button class="primary" type="submit">生成并下载</button><button type="button" data-backup="home">返回</button></div></form>`);
+        } else if (page==='plain') {
+          showBackupContent(`<h2 id="backupTitle">任何人都可以读取。</h2><p>明文备份不受应用密码锁保护。请妥善保存，不要发送给其他人。</p><div class="backup-actions"><button data-backup="downloadPlain">确认导出明文</button><button data-backup="home">取消</button></div>`);
+        }
       }
 
       function validateImport(data) {
@@ -1111,36 +1194,60 @@
 
       async function importBackup(file) {
         if (!file || transactionBusy || !state) return;
-        if (file.size > 5 * 1024 * 1024) throw new Error('备份文件不能超过 5 MB');
+        if (file.size > 8 * 1024 * 1024) throw new Error('备份文件不能超过 8 MB');
         let parsed;
         try { parsed = JSON.parse(await file.text()); }
         catch (_) { throw new Error('无法读取这个文件，请选择有效的备忘录 JSON 备份。'); }
-        const data = validateImport(parsed);
+        if (parsed?.app === 'liubai-backup') {
+          pendingImport={encrypted:parsed};
+          showBackupContent(`<h2 id="backupTitle">打开加密备份。</h2><p>输入创建这个文件时的备份密码。解密后先预览，不会立即替换本机记录。</p><form id="backupUnlockForm"><label for="backupUnlock">备份密码</label><input class="lock-input" id="backupUnlock" type="password" required autocomplete="off"><div class="backup-actions"><button class="primary" type="submit">解密并预览</button><button type="button" data-backup="home">取消</button></div></form>`);
+          return;
+        }
+        previewImport(parsed);
+      }
+
+      function previewImport(parsed) {
+        const data=validateImport(parsed);
         if (transactionBusy || !state) throw new Error('页面状态已改变，请完成当前操作后重新导入');
-        const existingIds = new Set([...state.notes, ...state.trash].map(note => note.id));
-        const conflicts = [...data.notes, ...data.trash].filter(note => existingIds.has(note.id)).length;
-        if (!confirm(`导入 ${data.notes.length} 条记录和 ${data.trash.length} 条最近删除记录？其中 ${conflicts} 条 ID 已存在，将保留本机版本。最近删除中超过 30 天的记录不会恢复。`)) return;
+        pendingImport={data,revision:writeVersion};
+        const existing=new Set([...state.notes,...state.trash].map(note=>note.id));
+        const conflicts=[...data.notes,...data.trash].filter(note=>existing.has(note.id));
+        const expired=data.trash.filter(note=>!note.deletedAt||note.deletedAt<=Date.now()-MAX_TRASH_AGE).length;
+        const date=typeof parsed.exportedAt==='string'&&Number.isFinite(Date.parse(parsed.exportedAt))?formatDate(Date.parse(parsed.exportedAt)):'未知日期';
+        showBackupContent(`<h2 id="backupTitle">先确认，再放进来。</h2><p>备份日期：${escapeHtml(date)}<br>${data.notes.length} 条记录 · ${data.trash.length} 条最近删除<br>${expired} 条过期或缺少删除日期的记录将跳过。</p><p>${conflicts.length} 条 ID 与本机冲突。</p>${conflicts.length?`<ul class="backup-conflicts">${conflicts.slice(0,20).map(note=>`<li>${escapeHtml(noteTitle(note))}</li>`).join('')}</ul><label for="importPolicy">冲突处理</label><select class="lock-input" id="importPolicy"><option value="keep">保留本机版本</option><option value="replace">采用备份版本（含删除状态）</option><option value="copy">另存一条（重复导入会再次另存）</option></select>`:''}<div class="backup-actions"><button class="primary" data-backup="commit">确认导入</button><button data-backup="home">取消</button></div>`);
+      }
+
+      async function commitImport(data, policy='keep') {
+        if (!state || transactionBusy) throw new Error('当前无法导入，请稍后重试');
+        validateImport(data);
         setTransactionBusy(true);
         try {
           await flushSave();
-          const candidate = mergeImport(state, data);
+          const candidate = mergeImport(state, data, policy);
           await persist(candidate);
           state = candidate;
           deletedNote = null;
           openNotesView();
-          showToast('备份已导入，冲突记录保留本机版本');
+          showToast('备份已导入并保存到本机');
         } finally { setTransactionBusy(false); }
       }
 
-      function mergeImport(current, incoming) {
+      function mergeImport(current, incoming, policy='keep') {
+        if (!['keep','replace','copy'].includes(policy)) throw new Error('未知冲突处理方式');
         const candidate = JSON.parse(JSON.stringify(current));
         const ids = new Set([...candidate.notes, ...candidate.trash].map(note => note.id));
         for (const group of ['notes', 'trash']) {
           for (const note of incoming[group]) {
-            if (ids.has(note.id)) continue;
-            ids.add(note.id);
             if (group === 'trash' && (!Number.isFinite(note.deletedAt) || note.deletedAt <= Date.now() - MAX_TRASH_AGE)) continue;
             const copy = { ...note };
+            if (ids.has(note.id)) {
+              if (policy==='keep') continue;
+              if (policy==='replace') {
+                candidate.notes=candidate.notes.filter(row=>row.id!==note.id);
+                candidate.trash=candidate.trash.filter(row=>row.id!==note.id);
+              } else { copy.id=crypto.randomUUID(); }
+            }
+            ids.add(copy.id);
             if (group === 'notes') delete copy.deletedAt;
             candidate[group].push(copy);
           }
@@ -1152,6 +1259,7 @@
       function setTransactionBusy(busy) {
         transactionBusy = busy;
         app.inert = busy;
+        document.querySelector('#backupDialog').inert = busy;
       }
 
       async function lockApp() {
@@ -1333,16 +1441,77 @@
         if(!row||!note) return;
         note.checklist.splice(Number(row.dataset.checkIndex),1); note.updatedAt=Date.now(); renderChecklist(note); scheduleSave();
       });
-      document.querySelector('#exportButton').addEventListener('click', exportBackup);
+      document.querySelector('#dataButton').addEventListener('click', exportBackup);
       document.querySelector('#retrySaveButton').addEventListener('click', async () => {
         try { await flushSave(); showToast('已保存到本机'); }
         catch (_) { showToast('仍未保存，请导出备份保留当前内容'); }
       });
-      document.querySelector('#importButton').addEventListener('click', () => { closeToolsMenu(); document.querySelector('#importInput').click(); });
       document.querySelector('#importInput').addEventListener('change', async event => {
         try { await importBackup(event.target.files[0]); }
-        catch(error) { alert(error.message || '无法导入备份'); }
+        catch(error) { document.querySelector('#backupError').textContent=error.message || '无法导入备份'; }
         event.target.value='';
+      });
+      async function backupTask(task) {
+        if (transactionBusy || !state) return;
+        setTransactionBusy(true);
+        document.querySelector('#backupError').textContent='';
+        try { await task(); }
+        catch(error) { document.querySelector('#backupError').textContent=error.message || '操作未完成，原记录未改变'; }
+        finally { setTransactionBusy(false); }
+      }
+      const backupDialog = document.querySelector('#backupDialog');
+      document.querySelector('#closeBackup').addEventListener('click', () => { if(!transactionBusy) backupDialog.close(); });
+      backupDialog.addEventListener('cancel', event => { if(transactionBusy) event.preventDefault(); });
+      backupDialog.addEventListener('close', () => {
+        pendingImport=null;
+        document.querySelector('#backupContent').innerHTML='';
+        document.querySelector('#backupError').textContent='';
+        document.querySelector('#toolsButton').focus();
+      });
+      document.querySelector('#backupContent').addEventListener('submit', async event => {
+        event.preventDefault();
+        if (event.target.id==='backupExportForm') {
+          const password=document.querySelector('#backupPassword').value;
+          if(password!==document.querySelector('#backupConfirm').value) { document.querySelector('#backupError').textContent='两次密码不一致'; return; }
+          document.querySelector('#backupPassword').value=''; document.querySelector('#backupConfirm').value='';
+          await backupTask(async () => {
+            const data=await encodeBackup(backupSnapshot(),password);
+            downloadBackup(data,true);
+            showBackupContent('<h2 id="backupTitle">已发起下载。</h2><p>请检查下载文件，并妥善保存备份密码。应用无法确认文件是否已写入磁盘。</p><div class="backup-actions"><button data-backup="home">返回</button></div>');
+          });
+        } else if (event.target.id==='backupUnlockForm') {
+          const password=document.querySelector('#backupUnlock').value;
+          document.querySelector('#backupUnlock').value='';
+          const record=pendingImport?.encrypted;
+          let parsed;
+          await backupTask(async()=>{ parsed=await decodeBackup(record,password); });
+          if(parsed) previewImport(parsed);
+        }
+      });
+      document.querySelector('#backupContent').addEventListener('click', async event => {
+        const button=event.target.closest('[data-backup]');
+        if(!button || transactionBusy) return;
+        const action=button.dataset.backup;
+        if(['home','encrypt','plain'].includes(action)) { openBackupPage(action); return; }
+        if(action==='import') { document.querySelector('#importInput').click(); return; }
+        if(action==='downloadPlain') {
+          await backupTask(async()=>{
+            downloadBackup(backupSnapshot(),false);
+            showBackupContent('<h2 id="backupTitle">已发起明文下载。</h2><p>文件没有加密，请检查下载位置并妥善保管。</p><div class="backup-actions"><button data-backup="home">返回</button></div>');
+          });
+        } else if(action==='commit' && pendingImport?.data) {
+          const {data,revision}=pendingImport;
+          if(revision!==writeVersion) { previewImport(data); document.querySelector('#backupError').textContent='本机记录已改变，请重新确认预览'; return; }
+          const policy=document.querySelector('#importPolicy')?.value || 'keep';
+          try {
+            await commitImport(data,policy);
+            pendingImport=null;
+            showBackupContent('<h2 id="backupTitle">已导入并保存。</h2><p>记录已写入本机，可以继续编辑。</p><div class="backup-actions"><button data-backup="home">返回</button></div>');
+          } catch(error) {
+            if(pendingImport) pendingImport.revision=writeVersion;
+            document.querySelector('#backupError').textContent=error.message || '未导入，原记录保留';
+          }
+        }
       });
       document.querySelector('#themeButton').addEventListener('click', applyTheme);
       document.querySelector('#lockButton').addEventListener('click', () => { closeToolsMenu(); localStorage.getItem(SECURE_KEY) ? lockApp() : setupLock(); });
