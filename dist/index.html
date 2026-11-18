@@ -546,6 +546,7 @@
           <button class="menu-action" id="themeButton" type="button" title="切换深色主题"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.5 8.5 0 1 0 20.5 15.5Z"/></svg><span id="themeLabel">深色主题</span></button>
           <button class="menu-action" id="lockButton" type="button" title="设置本机密码锁"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M8 11V7a4 4 0 0 1 8 0v4m-9 0h10v9H7z"/></svg><span id="lockLabel">隐私锁</span></button>
           <div class="shortcut-hint">Ctrl / ⌘ + N 新建 · Ctrl / ⌘ + S 保存 · Esc 返回</div>
+          <button class="menu-action" id="manageLockButton" type="button" hidden>密码与恢复码</button>
         </div>
         <button class="more-button" id="toolsButton" type="button" aria-label="更多功能" aria-haspopup="dialog" aria-expanded="false" title="更多功能"><span class="more-dot" aria-hidden="true"></span></button>
         <input id="importInput" type="file" accept="application/json,.json" hidden>
@@ -601,13 +602,14 @@
     <div class="lock-card">
       <div class="brand-mark" style="color:var(--blue)">private notes</div>
       <h1>留白。</h1>
-      <p>输入密码继续。记录已加密保存在这台设备；忘记密码后无法恢复。</p>
+      <p id="lockHint">输入密码以解锁本机记录。</p>
       <form class="lock-form" id="unlockForm">
         <input class="lock-input" id="unlockPassword" type="password" autocomplete="current-password" aria-label="备忘录密码" placeholder="输入密码" required>
         <button class="unlock-button" type="submit">解锁备忘录</button>
         <p class="lock-error" id="lockError" role="alert"></p>
       </form>
       <button class="lock-link" id="disableLockButton" type="button">关闭密码锁并解密记录</button>
+      <button class="lock-link" id="recoverLockButton" type="button" hidden>使用恢复码</button>
     </div>
   </section>
 
@@ -621,16 +623,24 @@
     </div>
   </section>
 
-  <dialog class="dialog-backdrop" id="lockDialog">
+  <dialog class="dialog-backdrop" id="lockDialog" aria-labelledby="lockSetupTitle">
     <form class="dialog-inner" id="lockSetupForm">
-      <h2>开启隐私锁</h2>
-      <p>密码会加密保存在本机的所有备忘录。请记住密码，忘记后无法恢复内容。</p>
+      <h2 id="lockSetupTitle">开启隐私锁</h2>
+      <p id="lockSetupHint">设置密码后，你会得到一份恢复码。</p>
+      <label id="lockProofRow" hidden>当前密码<input class="lock-input" id="lockProof" type="password" autocomplete="off"></label>
+      <div id="lockPasswordFields">
       <label class="tag-label" for="newPassword">新密码（至少 8 位）</label>
       <input class="lock-input" id="newPassword" type="password" autocomplete="new-password" minlength="8" required>
       <label class="tag-label" for="confirmPassword">再次输入</label>
       <input class="lock-input" id="confirmPassword" type="password" autocomplete="new-password" minlength="8" required>
+      </div>
+      <div id="lockCodeFields" hidden>
+        <p>请把这份恢复码另行保存。持有码的人可以重设本机密码。</p>
+        <output id="lockNewCode" style="display:block;overflow-wrap:anywhere;font-family:monospace"></output>
+        <label>输入恢复码的最后一组<input class="lock-input" id="lockCodeCheck" type="text" autocomplete="off" spellcheck="false"></label>
+      </div>
       <p class="lock-error" id="setupError" role="alert"></p>
-      <div class="dialog-actions"><button type="button" id="cancelLock">取消</button><button class="primary" type="submit">加密并锁定</button></div>
+      <div class="dialog-actions"><button type="button" id="cancelLock">取消</button><button class="primary" id="submitLock" type="submit">继续</button></div>
     </form>
   </dialog>
 
@@ -678,6 +688,10 @@
       let tagsVisible = false;
       let secureKey = null;
       let secureSalt = null;
+      let secureSlots = null;
+      let secureRevision;
+      let lockMode = 'enable';
+      let lockDraft = null;
       let saveTimer = 0;
       let toastTimer = 0;
       let deletedNote = null;
@@ -752,17 +766,83 @@
         return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 310000, hash: 'SHA-256' }, material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
       }
 
-      async function encryptState(key, value) {
-        if (!secureSalt) throw new Error('加密密钥尚未准备好');
+      async function seal(key, bytes, domain) {
         const iv = crypto.getRandomValues(new Uint8Array(12));
-        const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, encoder.encode(JSON.stringify(value)));
-        return JSON.stringify({ version: 1, salt: bytesToBase64(secureSalt), iv: bytesToBase64(iv), data: bytesToBase64(new Uint8Array(cipher)) });
+        const cipher = await crypto.subtle.encrypt({name:'AES-GCM', iv, additionalData:encoder.encode(domain)}, key, bytes);
+        return {iv:bytesToBase64(iv), data:bytesToBase64(new Uint8Array(cipher))};
       }
 
-      async function decryptState(password, serialized) {
+      async function unseal(key, record, domain) {
+        if (typeof record?.iv !== 'string' || record.iv.length !== 16 || typeof record.data !== 'string') throw new Error('无法读取加密数据');
+        return crypto.subtle.decrypt({name:'AES-GCM', iv:base64ToBytes(record.iv), additionalData:encoder.encode(domain)}, key, base64ToBytes(record.data));
+      }
+
+      function newRecoveryCode() {
+        const bytes = crypto.getRandomValues(new Uint8Array(20));
+        return Array.from(bytes, byte => byte.toString(16).padStart(2,'0')).join('').toUpperCase().match(/.{5}/g).join('-');
+      }
+
+      function normalizeRecovery(code) {
+        const value = code.replace(/[\s-]/g,'').toUpperCase();
+        if (!/^[0-9A-F]{40}$/.test(value)) throw new Error('恢复码应包含 40 个十六进制字符');
+        return value;
+      }
+
+      async function wrapVaultKey(raw, secret, method) {
+        const salt = crypto.getRandomValues(new Uint8Array(16));
+        const key = await deriveEncryptionKey(secret,salt);
+        return {salt:bytesToBase64(salt), ...await seal(key,raw,'liubai-vault-v2:'+method)};
+      }
+
+      async function makeVault(value,password,recovery) {
+        const snapshot = JSON.stringify(value);
+        const raw = crypto.getRandomValues(new Uint8Array(32));
+        try {
+          const [passwordSlot,recoverySlot,key] = await Promise.all([
+            wrapVaultKey(raw,password,'password'),
+            wrapVaultKey(raw,normalizeRecovery(recovery),'recovery'),
+            crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt'])
+          ]);
+          const slots = {password:passwordSlot,recovery:recoverySlot};
+          const payload = await seal(key,encoder.encode(snapshot),'liubai-vault-v2:notes');
+          const serialized = JSON.stringify({version:2,slots,...payload});
+          for (const [method,secret] of [['password',password],['recovery',recovery]]) {
+            const verified = await decryptState(secret,serialized,method);
+            if (verified.snapshot !== snapshot) throw new Error('加密校验失败');
+          }
+          return {serialized};
+        } finally { raw.fill(0); }
+      }
+
+      async function encryptState(key, value, slots = secureSlots, salt = secureSalt) {
+        const bytes = encoder.encode(JSON.stringify(value));
+        if (slots) return JSON.stringify({version:2,slots,...await seal(key,bytes,'liubai-vault-v2:notes')});
+        if (!salt) throw new Error('加密密钥尚未准备好');
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const cipher = await crypto.subtle.encrypt({name:'AES-GCM',iv},key,bytes);
+        return JSON.stringify({version:1,salt:bytesToBase64(salt),iv:bytesToBase64(iv),data:bytesToBase64(new Uint8Array(cipher))});
+      }
+
+      async function decryptState(password, serialized, method = 'password') {
         if (!crypto.subtle) throw new Error('此浏览器不支持本机加密');
         const record = JSON.parse(serialized);
-        if (record.version !== 1) throw new Error('无法识别加密记录');
+        if (record?.version === 2) {
+          const slot = record.slots?.[method];
+          if (typeof slot?.salt !== 'string' || slot.salt.length !== 24 || slot.data?.length !== 64) throw new Error('加密凭据已损坏');
+          const salt = base64ToBytes(slot.salt);
+          if (salt.length !== 16) throw new Error('加密凭据已损坏');
+          const secret = method === 'recovery' ? normalizeRecovery(password) : password;
+          const wrapper = await deriveEncryptionKey(secret,salt);
+          const raw = new Uint8Array(await unseal(wrapper,slot,'liubai-vault-v2:'+method));
+          try {
+            const key = await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);
+            const snapshot = decoder.decode(await unseal(key,record,'liubai-vault-v2:notes'));
+            const value = JSON.parse(snapshot);
+            validateImport(value);
+            return {key,slots:record.slots,snapshot,value:normalizeState(value)};
+          } finally { raw.fill(0); }
+        }
+        if (record?.version !== 1 || method !== 'password') throw new Error('无法识别加密记录');
         const salt = base64ToBytes(record.salt);
         const iv = base64ToBytes(record.iv);
         const key = await deriveEncryptionKey(password, salt);
@@ -777,15 +857,20 @@
         const snapshot = JSON.stringify(candidate);
         const sequence = ++writeVersion;
         const key = secureKey;
+        const slots = secureSlots;
+        const salt = secureSalt;
         unsaved = true;
         setSaveStatus('正在保存');
         writeQueue = writeQueue.catch(() => {}).then(async () => {
           if (key) {
-            const encrypted = await encryptState(key, JSON.parse(snapshot));
+            const encrypted = await encryptState(key, JSON.parse(snapshot), slots, salt);
+            if (secureRevision !== undefined && localStorage.getItem(SECURE_KEY) !== secureRevision) throw new Error('其他标签页已修改密码锁或记录');
             localStorage.setItem(SECURE_KEY, encrypted);
+            secureRevision = encrypted;
             localStorage.removeItem(STORAGE_KEY);
             localStorage.removeItem(LEGACY_KEY);
           } else {
+            if (localStorage.getItem(SECURE_KEY) !== null) throw new Error('本机记录已加密，请重新打开');
             localStorage.setItem(STORAGE_KEY, snapshot);
             localStorage.removeItem(LEGACY_KEY);
           }
@@ -951,6 +1036,9 @@
         document.querySelector('#themeLabel').textContent = state.theme === 'dark' ? '浅色主题' : '深色主题';
         document.querySelector('#themeButton').title = state.theme === 'dark' ? '切换浅色主题' : '切换深色主题';
         document.querySelector('#lockLabel').textContent = localStorage.getItem(SECURE_KEY) ? '立即锁定' : '隐私锁';
+        const manage = document.querySelector('#manageLockButton');
+        manage.hidden = !secureKey;
+        manage.textContent = secureSlots ? '密码与恢复码' : '升级隐私锁';
       }
 
       function render() {
@@ -1272,14 +1360,22 @@
           showToast('尚未保存，暂未锁定。请重试保存或导出备份。');
           return;
         } finally { setTransactionBusy(false); }
+        showLockedScreen(secureSlots ? 2 : 1);
+      }
+
+      function showLockedScreen(version) {
         webmcpLifecycle?.abort();
         secureKey = null;
         secureSalt = null;
+        secureSlots = null;
+        secureRevision = undefined;
         state = null;
         document.body.classList.add('locked');
         lockScreen.hidden = false;
         document.querySelector('#unlockPassword').value = '';
         document.querySelector('#lockError').textContent = '';
+        document.querySelector('#recoverLockButton').hidden = version !== 2;
+        document.querySelector('#lockHint').textContent = version === 2 ? '输入密码解锁本机记录。忘记密码时可使用已保存的恢复码。' : '输入原密码解锁。解锁后可升级隐私锁并设置恢复码。';
         setTimeout(() => document.querySelector('#unlockPassword').focus(), 50);
       }
 
@@ -1287,15 +1383,19 @@
         if (transactionBusy) return false;
         setTransactionBusy(true);
         try {
-          const result = await decryptState(password, localStorage.getItem(SECURE_KEY));
-          state = result.value;
-          secureKey = result.key;
-          secureSalt = result.salt;
+          const serialized = localStorage.getItem(SECURE_KEY);
+          const result = await decryptState(password, serialized);
+          if (localStorage.getItem(SECURE_KEY) !== serialized) throw new Error('本机记录已在其他标签页更新');
           if (disable) {
-            secureKey = null;
-            await persist();
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(result.value));
             localStorage.removeItem(SECURE_KEY);
+            localStorage.removeItem(LEGACY_KEY);
           }
+          state = result.value;
+          secureKey = disable ? null : result.key;
+          secureSalt = disable ? null : result.salt;
+          secureSlots = disable ? null : result.slots;
+          secureRevision = disable ? undefined : serialized;
           cleanExpiredTrash();
           unsaved = false;
           setSaveStatus('已保存到本机');
@@ -1310,18 +1410,79 @@
           state = null;
           secureKey = null;
           secureSalt = null;
-          document.querySelector('#lockError').textContent = '密码不正确，或此浏览器不支持本机加密。';
+          secureSlots = null;
+          secureRevision = undefined;
+          document.querySelector('#lockError').textContent = '操作失败。请检查密码、加密记录及本机存储后重试。';
           return false;
         } finally { setTransactionBusy(false); }
       }
 
-      function setupLock() {
+      function setupLock(mode = 'enable') {
+        if (transactionBusy) return;
         if (!crypto.subtle) {
           showToast('当前浏览器不支持离线加密');
           return;
         }
-        document.querySelector('#setupError').textContent = '';
+        lockMode = mode;
+        resetLockForm();
+        const titles = {enable:'开启隐私锁', migrate:'升级隐私锁', change:'更换密码与恢复码', recover:'使用恢复码重设密码'};
+        document.querySelector('#lockSetupTitle').textContent = titles[mode];
+        document.querySelector('#lockSetupHint').textContent = mode === 'migrate'
+          ? '验证原密码，为本机加密记录启用恢复码。'
+          : '设置新密码后，请保存新恢复码。更新完成后，原凭据将失效。';
+        const proofRow = document.querySelector('#lockProofRow');
+        proofRow.firstChild.textContent = mode === 'recover' ? '恢复码' : '当前密码';
+        proofRow.hidden = mode === 'enable';
+        const proof = document.querySelector('#lockProof');
+        proof.required = mode !== 'enable';
         document.querySelector('#lockDialog').showModal();
+      }
+
+      function resetLockForm() {
+        lockDraft = null;
+        for (const id of ['lockProof','newPassword','confirmPassword','lockCodeCheck']) document.querySelector('#'+id).value = '';
+        document.querySelector('#lockNewCode').textContent = '';
+        document.querySelector('#setupError').textContent = '';
+        document.querySelector('#lockPasswordFields').hidden = false;
+        document.querySelector('#lockCodeFields').hidden = true;
+        document.querySelector('#lockCodeCheck').required = false;
+        document.querySelector('#newPassword').required = true;
+        document.querySelector('#confirmPassword').required = true;
+        document.querySelector('#submitLock').textContent = '继续';
+      }
+
+      async function prepareVaultChange(mode,proof,password) {
+        if (mode !== 'recover') {
+          if (!state) throw new Error('请先解锁备忘录');
+          if (unsaved) await flushSave();
+        }
+        const expected = localStorage.getItem(SECURE_KEY);
+        const plain = localStorage.getItem(STORAGE_KEY);
+        const revision = writeVersion;
+        let value = state;
+        if (mode === 'enable') {
+          if (expected !== null) throw new Error('密码锁已在其他标签页开启，请重新打开');
+        } else {
+          if (mode !== 'recover' && expected !== secureRevision) throw new Error('本机记录已在其他标签页更新');
+          let verified;
+          try { verified = await decryptState(proof,expected,mode === 'recover' ? 'recovery' : 'password'); }
+          catch (_) { throw new Error(mode === 'recover' ? '恢复码不匹配或记录无法读取' : '当前密码不匹配或记录无法读取'); }
+          if (mode === 'recover') value = verified.value;
+        }
+        const recovery = newRecoveryCode();
+        const {serialized} = await makeVault(value,password,recovery);
+        return {expected, plain, revision, recovery, serialized};
+      }
+
+      function commitVaultChange(draft) {
+        if (localStorage.getItem(SECURE_KEY) !== draft.expected || localStorage.getItem(STORAGE_KEY) !== draft.plain || writeVersion !== draft.revision) {
+          throw new Error('记录已发生变化，请取消并重新设置');
+        }
+        localStorage.setItem(SECURE_KEY,draft.serialized);
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(LEGACY_KEY);
+        unsaved = false;
+        showLockedScreen(2);
       }
 
       function addChecklistItem() {
@@ -1515,35 +1676,51 @@
       });
       document.querySelector('#themeButton').addEventListener('click', applyTheme);
       document.querySelector('#lockButton').addEventListener('click', () => { closeToolsMenu(); localStorage.getItem(SECURE_KEY) ? lockApp() : setupLock(); });
-      document.querySelector('#cancelLock').addEventListener('click', () => document.querySelector('#lockDialog').close());
+      const lockDialog = document.querySelector('#lockDialog');
+      document.querySelector('#manageLockButton').addEventListener('click', () => {
+        closeToolsMenu();
+        setupLock(secureSlots ? 'change' : 'migrate');
+      });
+      document.querySelector('#recoverLockButton').addEventListener('click', () => setupLock('recover'));
+      document.querySelector('#cancelLock').addEventListener('click', () => { if (!transactionBusy) lockDialog.close(); });
+      lockDialog.addEventListener('cancel', event => { if (transactionBusy) event.preventDefault(); });
+      lockDialog.addEventListener('close', resetLockForm);
       document.querySelector('#lockSetupForm').addEventListener('submit', async event => {
         event.preventDefault();
-        if (transactionBusy || !state) return;
-        const password=document.querySelector('#newPassword').value;
-        const confirmation=document.querySelector('#confirmPassword').value;
-        if(password.length<8) { document.querySelector('#setupError').textContent='密码至少需要 8 位。'; return; }
-        if(password!==confirmation) { document.querySelector('#setupError').textContent='两次输入的密码不一致。'; return; }
+        if (transactionBusy) return;
+        const errorBox = document.querySelector('#setupError');
+        errorBox.textContent = '';
         setTransactionBusy(true);
         const submit = event.submitter;
         if (submit) submit.disabled = true;
         try {
-          await flushSave();
-          const salt=crypto.getRandomValues(new Uint8Array(16));
-          const key=await deriveEncryptionKey(password,salt);
-          secureKey=key;
-          secureSalt=salt;
-          const iv=crypto.getRandomValues(new Uint8Array(12));
-          const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,encoder.encode(JSON.stringify(state)));
-          localStorage.setItem(SECURE_KEY,JSON.stringify({version:1,salt:bytesToBase64(salt),iv:bytesToBase64(iv),data:bytesToBase64(new Uint8Array(cipher))}));
-          localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(LEGACY_KEY);
-          document.querySelector('#lockDialog').close();
-          document.querySelector('#newPassword').value=''; document.querySelector('#confirmPassword').value='';
+          if (lockDraft) {
+            const last = document.querySelector('#lockCodeCheck').value.trim().toUpperCase();
+            if (last !== lockDraft.recovery.slice(-5)) throw new Error('最后一组恢复码不匹配');
+            commitVaultChange(lockDraft);
+            resetLockForm();
+            lockDialog.close();
+            return;
+          }
+          const password = document.querySelector('#newPassword').value;
+          if (password.length < 8) throw new Error('密码至少需要 8 位');
+          if (password !== document.querySelector('#confirmPassword').value) throw new Error('两次输入的密码不一致');
+          lockDraft = await prepareVaultChange(lockMode,document.querySelector('#lockProof').value,password);
+          for (const id of ['lockProof','newPassword','confirmPassword']) {
+            const input = document.querySelector('#'+id);
+            input.value = '';
+            input.required = false;
+          }
+          document.querySelector('#lockProofRow').hidden = true;
+          document.querySelector('#lockPasswordFields').hidden = true;
+          document.querySelector('#lockCodeFields').hidden = false;
+          document.querySelector('#lockNewCode').textContent = lockDraft.recovery;
+          document.querySelector('#lockCodeCheck').required = true;
+          document.querySelector('#lockCodeCheck').focus();
+          document.querySelector('#submitLock').textContent = '确认并锁定';
         } catch(error) {
-          document.querySelector('#setupError').textContent=error.message || '无法开启加密，请检查浏览器设置。';
-          if (!localStorage.getItem(SECURE_KEY)) { secureKey=null; secureSalt=null; }
-          return;
+          errorBox.textContent=error.message || '保存密码锁失败，请重试。';
         } finally { setTransactionBusy(false); if(submit) submit.disabled = false; }
-        await lockApp();
       });
       document.querySelector('#unlockForm').addEventListener('submit', async event => { event.preventDefault(); await unlockApp(document.querySelector('#unlockPassword').value); });
       document.querySelector('#disableLockButton').addEventListener('click', async () => {
@@ -1558,7 +1735,7 @@
         if(command && event.key.toLowerCase()==='s') { event.preventDefault(); if(state) { try { await flushSave(); showToast('已保存'); } catch(_) { showToast('保存失败'); } } }
         if(event.key==='Escape') {
           if(!document.querySelector('#toolsPanel').hidden) closeToolsMenu();
-          else if(document.querySelector('#lockDialog').open) document.querySelector('#lockDialog').close();
+          else if(lockDialog.open) return;
           else app.classList.remove('editing');
         }
       });
@@ -1572,12 +1749,13 @@
           document.querySelector('#dataErrorScreen').hidden = true;
           if (encrypted !== null) {
             const record = JSON.parse(encrypted);
-            if (record.version !== 1 || !record.salt || !record.iv || !record.data) throw new Error('加密记录格式暂时无法读取，请保留原始数据');
-            document.body.classList.add('locked'); lockScreen.hidden=false;
-            setTimeout(()=>document.querySelector('#unlockPassword').focus(),50);
+            if (!record?.iv || !record.data || !(record.version === 1 && record.salt || record.version === 2 && record.slots?.password && record.slots?.recovery)) throw new Error('加密记录格式暂时无法读取，请保留原始数据');
+            protectedRaw = {};
+            showLockedScreen(record.version);
             return;
           }
           state=loadPlainState(); cleanExpiredTrash(); render();
+          protectedRaw = {};
         } catch (error) {
           state = null;
           webmcpLifecycle?.abort();

@@ -14,7 +14,7 @@ script = script.replace(/      initialize\(\);\s*\}\)\(\);\s*$/, `
     async importBackup(file) { await importBackup(file); if(pendingImport?.data) await commitImport(pendingImport.data); },
     commitImport, previewImport, encodeBackup, decodeBackup, backupSnapshot, openBackupPage, downloadBackup,
     pending() { return pendingImport; },
-    lockApp, unlockApp, deriveEncryptionKey, decryptState, scheduleSave, flushSave,
+    lockApp, unlockApp, deriveEncryptionKey, decryptState, scheduleSave, flushSave, prepareVaultChange, commitVaultChange,
     set(v) { state = v; }, get() { return state; }, busy() { return transactionBusy; },
     dirty() { return unsaved; }, queued() { return writeQueue; },
     encryption(key, salt) { secureKey = key; secureSalt = salt; }
@@ -120,4 +120,63 @@ async function backupTests(){
   assert.equal(JSON.parse(h.memory.get('liubai-memo-last-export-v1')).encrypted,false);
   console.log('PASS preview/cancel/export setup do not write notes or export metadata; download records only initiation');
 }
-main().then(backupTests).catch(error=>{console.error(error);process.exitCode=1});
+async function vaultTests() {
+  const h = harness();
+  const original = state([note('legacy','真实内容的测试替身')]);
+  h.api.set(original);
+  const salt = webcrypto.getRandomValues(new Uint8Array(16));
+  const oldPassword = 'old-test-password';
+  h.api.encryption(await h.api.deriveEncryptionKey(oldPassword,salt),salt);
+  await h.api.persist();
+  const legacy = h.memory.get(SECURE);
+  await h.api.initialize();
+  assert(await h.api.unlockApp(oldPassword));
+  await assert.rejects(h.api.prepareVaultChange('migrate','wrong','new-test-password'));
+  const upgrade = await h.api.prepareVaultChange('migrate',oldPassword,'new-test-password');
+  assert.equal(h.memory.get(SECURE),legacy);
+  h.failNext();
+  assert.throws(()=>h.api.commitVaultChange(upgrade),/quota/);
+  assert.equal(h.memory.get(SECURE),legacy);
+  assert.equal(h.api.get().notes[0].id,'legacy');
+  h.allow();
+  h.api.commitVaultChange(upgrade);
+  assert.equal(h.api.get(),null);
+  assert.equal(JSON.parse(h.memory.get(SECURE)).version,2);
+  assert(await h.api.unlockApp('new-test-password'));
+  h.api.get().notes[0].content='saved after migration';
+  await h.api.persist();
+  assert.equal((await h.api.decryptState(upgrade.recovery,h.memory.get(SECURE),'recovery')).value.notes[0].content,'saved after migration');
+  const changed = await h.api.prepareVaultChange('change','new-test-password','changed-test-password');
+  h.api.commitVaultChange(changed);
+  await assert.rejects(h.api.decryptState(upgrade.recovery,h.memory.get(SECURE),'recovery'));
+  assert(await h.api.unlockApp('changed-test-password'));
+  await h.api.lockApp();
+  const reset = await h.api.prepareVaultChange('recover',changed.recovery.toLowerCase().replaceAll('-',' '),'reset-test-password');
+  h.api.commitVaultChange(reset);
+  await assert.rejects(h.api.decryptState(changed.recovery,h.memory.get(SECURE),'recovery'));
+  assert(!(await h.api.unlockApp('changed-test-password')));
+  assert(await h.api.unlockApp('reset-test-password'));
+  assert.equal(h.api.get().notes[0].content,'saved after migration');
+  await h.api.lockApp();
+  assert(await h.api.unlockApp('reset-test-password',true));
+  assert(!h.memory.has(SECURE));
+  assert.equal(JSON.parse(h.memory.get(KEY)).notes[0].id,'legacy');
+  console.log('PASS legacy migration, atomic write failure, password change, recovery rotation and disable');
+
+  const fresh = harness({[KEY]:JSON.stringify(original)});
+  await fresh.api.initialize();
+  const enabled = await fresh.api.prepareVaultChange('enable','','fresh-test-password');
+  const externalEdit = JSON.stringify(state([note('external')]));
+  fresh.memory.set(KEY,externalEdit);
+  assert.throws(()=>fresh.api.commitVaultChange(enabled),/变化/);
+  assert.equal(fresh.memory.get(KEY),externalEdit);
+  assert(!fresh.memory.has(SECURE));
+  await fresh.api.initialize();
+  const current = await fresh.api.prepareVaultChange('enable','','fresh-test-password');
+  fresh.api.commitVaultChange(current);
+  assert(!fresh.memory.has(KEY));
+  assert(await fresh.api.unlockApp('fresh-test-password'));
+  assert.equal(fresh.api.get().notes[0].id,'external');
+  console.log('PASS new lock and stale confirmation protection');
+}
+main().then(backupTests).then(vaultTests).catch(error=>{console.error(error);process.exitCode=1});
