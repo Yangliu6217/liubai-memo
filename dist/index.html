@@ -414,7 +414,12 @@
     .active .note-tag { color: var(--blue); background: #f0f2ff; border-color: #c6cbea; }
     .empty-list { padding: 24px 14px; color: #d2d6ff; font-size: .92rem; line-height: 1.6; }
     .rail-footer { position: relative; display: flex; justify-content: flex-end; padding: 7px 18px 12px; margin-top: auto; }
-    .more-button { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+    .more-button { position: relative; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+    .tools-hint { position:absolute; right:100%; white-space:nowrap; padding:4px 9px; border:1px solid #ffffff45; background:var(--blue-deep); color:white; font-size:.8125rem; pointer-events:none; visibility:hidden; }
+    .more-button[aria-expanded="false"]:is(:focus-visible,.show-tools-hint) .tools-hint { visibility:visible; }
+    @media (hover:hover) {
+      .more-button[aria-expanded="false"]:hover .tools-hint { visibility:visible; }
+    }
     .save-status.save-error { color: #ad2518; }
     .save-status.save-error::before { background: #ff6e5f; }
     .more-button:focus-visible { outline: 2px solid var(--acid); outline-offset: 2px; }
@@ -523,7 +528,11 @@
         </button>
       </div>
 
-      <div class="notes-label"><span id="listHeading">所有记录</span><span id="viewCount">00</span></div>
+      <div class="notes-label"><span id="listHeading" tabindex="-1">所有记录</span><span id="viewCount">00</span></div>
+      <div class="rail-save-error" id="railSaveError" hidden>
+        <span role="status">尚未保存</span>
+        <button class="save-retry" type="button" data-save-retry aria-label="重试保存">重试</button>
+      </div>
       <div class="notes-list" id="notesList"></div>
       <footer class="rail-footer" aria-label="备忘录工具">
         <div class="tools-panel" id="toolsPanel" role="dialog" aria-label="备忘录工具" hidden>
@@ -542,13 +551,12 @@
           </button>
           <div class="tools-divider"></div>
           <button class="menu-action" id="dataButton" type="button">数据与备份</button>
-          <button class="menu-action" id="retrySaveButton" type="button" hidden>重试保存</button>
-          <button class="menu-action" id="themeButton" type="button" title="切换深色主题"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.5 8.5 0 1 0 20.5 15.5Z"/></svg><span id="themeLabel">深色主题</span></button>
+          <button class="menu-action" id="themeButton" type="button" aria-haspopup="dialog" aria-controls="themeDialog" aria-expanded="false"><span>主题</span><span id="themeLabel" class="menu-state">蓝纸</span></button>
           <button class="menu-action" id="lockButton" type="button" title="设置本机密码锁"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M8 11V7a4 4 0 0 1 8 0v4m-9 0h10v9H7z"/></svg><span id="lockLabel">隐私锁</span></button>
           <div class="shortcut-hint">Ctrl / ⌘ + N 新建 · Ctrl / ⌘ + S 保存 · Esc 返回</div>
           <button class="menu-action" id="manageLockButton" type="button" hidden>密码与恢复码</button>
         </div>
-        <button class="more-button" id="toolsButton" type="button" aria-label="更多功能" aria-haspopup="dialog" aria-expanded="false" title="更多功能"><span class="more-dot" aria-hidden="true"></span></button>
+        <button class="more-button" id="toolsButton" type="button" aria-label="更多功能" aria-haspopup="dialog" aria-controls="toolsPanel" aria-expanded="false"><span class="more-dot" aria-hidden="true"></span><span class="tools-hint" aria-hidden="true">更多工具</span></button>
         <input id="importInput" type="file" accept="application/json,.json" hidden>
       </footer>
     </aside>
@@ -559,7 +567,10 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
         </button>
         <div class="status-group">
-          <p class="save-status" id="saveStatus" role="status" aria-live="polite">正在读取</p>
+          <div class="save-line">
+            <p class="save-status" id="saveStatus" role="status" aria-live="polite" tabindex="-1">正在读取</p>
+            <button class="save-retry" type="button" data-save-retry hidden aria-label="重试保存">重试</button>
+          </div>
           <p class="updated-at" id="updatedAt"></p>
         </div>
         <div class="toolbar-buttons">
@@ -664,9 +675,189 @@
     #backupDialog select { background:var(--paper); color:var(--ink); }
   </style>
 
+  <style>
+    body.dark-theme {
+      --blue:#252b50; --blue-deep:#121625; --paper:#1a1f31; --white:#29314a;
+      --ink:#eef0f8; --muted:#bac1d9; --line:#4d5673; --acid:#a8d6c2; --coral:#d8989d;
+      background:linear-gradient(135deg,#111521,#20283c);
+    }
+    .dark-theme .editor-toolbar, .dark-theme .tools-panel { background:var(--paper); }
+    .dark-theme .note-card.active, .dark-theme .lock-input { background:var(--white); }
+    .dark-theme .editor { background-image:linear-gradient(to bottom,transparent 0,transparent 39px,#353d5355 40px); }
+    body.pine-theme {
+      --blue:#3c6356; --blue-deep:#233d34; --paper:#f2eee4; --white:#fffaf0;
+      --ink:#25372f; --muted:#58685e; --line:#b7c0b1; --acid:#efcd89; --coral:#b97055;
+      --shadow:8px 8px 0 #233d34; background:linear-gradient(135deg,#dce9e0,#f2eee4 60%,#e8dfca);
+    }
+    .pine-theme .editor-toolbar { background:var(--paper); }
+    .pine-theme .today, .pine-theme .note-card:not(.active) .note-preview,
+    .pine-theme .notes-label { color:#e3eee6; }
+    .pine-theme .icon-button:hover, .pine-theme .tag-chip,
+    .pine-theme .tools-nav .view-tab[aria-selected="true"] { background:#dde9dd; }
+    .pine-theme .editor { background-image:linear-gradient(to bottom,transparent 0,transparent 39px,#3c635629 40px); }
+    .pine-theme .lock-screen { background:linear-gradient(135deg,#dce9e0,#f2eee4); }
+    body.orange-theme {
+      --blue:#ab3d1d; --blue-deep:#632417; --paper:#fff1dd; --white:#fff9ee;
+      --ink:#39251d; --muted:#775747; --line:#d9baa0; --acid:#ffbb54; --coral:#e4652a;
+      --shadow:8px 8px 0 #632417; --rail-muted:#fff0db; --theme-wash:#ffe5c8;
+      background:linear-gradient(135deg,#ffcf9d,#fff1dd 66%,#f6bca2);
+    }
+    body.berry-theme {
+      --blue:#623892; --blue-deep:#38204f; --paper:#fcf2f8; --white:#fffafd;
+      --ink:#301d43; --muted:#70577b; --line:#d9bedc; --acid:#ff9acb; --coral:#c94f88;
+      --shadow:8px 8px 0 #38204f; --rail-muted:#fbe9fc; --theme-wash:#f2dcee;
+      background:linear-gradient(135deg,#e8d1fc,#fcf2f8 63%,#f5ccde);
+    }
+    :is(.orange-theme,.berry-theme) .editor-toolbar { background:var(--paper); }
+    :is(.orange-theme,.berry-theme) :is(.today,.notes-label,.note-card:not(.active) .note-preview) { color:var(--rail-muted); }
+    :is(.orange-theme,.berry-theme) :is(.icon-button:hover,.tag-chip,.tools-nav .view-tab[aria-selected="true"]) { background:var(--theme-wash); }
+    :is(.orange-theme,.berry-theme) .editor {
+      background-image:linear-gradient(to bottom,transparent 0,transparent 39px,color-mix(in srgb,var(--blue) 16%,transparent) 40px);
+    }
+    :is(.orange-theme,.berry-theme) .lock-screen { background:linear-gradient(135deg,var(--theme-wash),var(--paper)); }
+    .dark-theme .new-note, .pine-theme .new-note, .orange-theme .new-note, .berry-theme .new-note, .dark-theme .unlock-button,
+    .dark-theme .dialog-actions .primary, .dark-theme .toast button { color:#181f23; }
+    .dark-theme .icon-button.pinned { background:var(--acid); color:#181f23; }
+    .dark-theme .lock-card h1, .dark-theme .backup-stats strong { color:var(--ink); }
+    .more-dot, .more-button:hover .more-dot, .more-button[aria-expanded="true"] .more-dot {
+      box-shadow:0 0 8px color-mix(in srgb,var(--acid) 50%,transparent);
+    }
+    .save-line { display:flex; align-items:center; flex-wrap:wrap; gap:2px 8px; }
+    .save-retry {
+      min-height:32px; padding:3px 8px; border:1px solid currentColor; background:transparent;
+      color:var(--ink); font-size:.8125rem; font-weight:700; cursor:pointer;
+    }
+    .save-retry:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+    .rail-save-error { display:none; }
+    .dark-theme .save-status { color:var(--muted); }
+    .dark-theme .save-status.save-error { color:#ffac9f; }
+    #themeDialog {
+      position:fixed; z-index:15; inset:auto auto 82px max(32px,calc((100vw - 1180px) / 2 + 12px));
+      margin:0; width:310px; max-height:calc(100dvh - 98px); overflow:auto;
+      box-shadow:5px 5px 0 var(--blue-deep);
+    }
+    #themeDialog .dialog-inner { padding:16px; }
+    #themeDialog h2 { font-size:1.25rem; }
+    .theme-paper-preview { display:none; }
+    .theme-swipe { display:none; }
+    .theme-wheel-label { display:none; }
+    @media (hover:hover) and (pointer:fine) {
+      .theme-touch-label { display:none; }
+      .theme-wheel-label { display:inline; }
+    }
+    .theme-grid { display:grid; gap:6px; margin-top:12px; }
+    .theme-card {
+      width:100%; min-height:54px; display:grid; grid-template-columns:62px 1fr auto; gap:9px;
+      align-items:center; padding:7px; text-align:left; background:var(--white);
+      border:1px solid var(--line); cursor:pointer; color:var(--ink);
+    }
+    .theme-card[aria-pressed="true"] { outline:2px solid var(--ink); outline-offset:-2px; }
+    :is(.theme-card,.theme-done):focus-visible { outline:2px dashed var(--ink); outline-offset:2px; }
+    .theme-swatch {
+      position:relative; display:block; height:43px; border:1px solid #232c37;
+      background:linear-gradient(to right,var(--swatch-rail) 0 39%,var(--swatch-paper) 39% 100%);
+    }
+    .theme-swatch::after { content:""; position:absolute; left:11px; bottom:7px; width:6px; height:6px; border-radius:50%; background:var(--swatch-dot); }
+    .theme-swatch::before { content:""; position:absolute; left:48%; right:10%; top:13px; height:14px; background:repeating-linear-gradient(to bottom,var(--swatch-line) 0 1px,transparent 1px 6px); }
+    .theme-card small { display:block; color:var(--muted); font-size:.75rem; line-height:1.35; }
+    .theme-check { visibility:hidden; font-size:.75rem; color:var(--muted); }
+    .theme-card[aria-pressed="true"] .theme-check { visibility:visible; }
+    .theme-done { margin-top:12px; min-height:44px; width:100%; border:1px solid var(--line); background:var(--paper); cursor:pointer; }
+    @media (prefers-reduced-motion:no-preference) {
+      :is(.rail,.brand,.editor-toolbar,.app,#themeDialog,.theme-paper-preview,.theme-card) {
+        transition:background-color 170ms ease, border-color 170ms ease;
+      }
+      .more-dot { transition:background-color 170ms ease,transform 150ms ease,box-shadow 170ms ease; }
+      #themeDialog[open] { animation:theme-panel-in 170ms ease-out both; }
+      @keyframes theme-panel-in {
+        from { opacity:0; transform:translateY(8px); }
+        to { opacity:1; transform:translateY(0); }
+      }
+    }
+    @media (max-width:760px) {
+      .rail { background:var(--paper); color:var(--ink); }
+      .rail .brand { background:var(--blue); color:white; padding:20px 24px 18px; }
+      .rail .brand h1 { margin-top:18px; font-size:clamp(2.4rem,10vw,3rem); }
+      .rail-actions { padding:16px 16px 10px; }
+      .rail .notes-label, .rail .empty-list, .rail .note-card:not(.active) .note-preview { color:var(--muted); }
+      .rail .notes-label { padding:12px 20px 4px; }
+      .rail .notes-list { padding:0 16px 16px; scrollbar-color:var(--muted) transparent; }
+      .rail .note-card { color:var(--ink); border-bottom-color:var(--line); padding:12px 14px; }
+      .rail .note-card:not(.active):hover { background:var(--white); }
+      .rail .note-card.active { border-color:var(--blue-deep); box-shadow:2px 2px 0 var(--blue-deep); }
+      .rail .note-card.active::before { top:12px; left:-4px; width:6px; height:18px; }
+      .rail .note-card:not(.active) .pin-dot { color:var(--muted); }
+      .rail .more-dot { outline:1px solid var(--blue-deep); }
+      .rail-save-error:not([hidden]) {
+        display:flex; align-items:center; gap:8px; padding:0 20px; color:var(--muted); font-size:.8125rem;
+      }
+      .editor-toolbar { padding:10px 12px; gap:8px; }
+      .paper { padding:28px 20px 18px; }
+      .title-input { font-size:clamp(1.8rem,8vw,2.35rem); }
+      #themeDialog {
+        inset:auto 0 0; width:100%; max-width:none; max-height:min(64dvh,420px);
+        box-shadow:0 -4px 0 color-mix(in srgb,var(--blue-deep) 22%,transparent);
+      }
+      #themeDialog .dialog-inner { padding:12px 0 max(12px,env(safe-area-inset-bottom)); }
+      #themeDialog h2, .theme-swipe { margin-inline:16px; }
+      .theme-swipe { display:block; margin-block:3px 0; font-size:.8125rem; }
+      .theme-paper-preview {
+        display:block; margin:10px 16px 0; padding:8px 12px; border:1px solid var(--line);
+        border-inline-start:4px solid var(--blue); background:var(--paper); color:var(--ink);
+      }
+      .theme-paper-preview strong { display:block; font-family:Georgia,"Songti SC","SimSun",serif; font-size:1rem; }
+      #themeDialog .theme-paper-preview p { margin:4px 0 0; color:var(--ink); font-size:.8125rem; line-height:1.55; }
+      .theme-paper-preview .sample-line { display:block; }
+      .theme-grid {
+        grid-auto-flow:column; grid-auto-columns:76%; gap:10px; overflow-x:auto;
+        padding:4px 16px; scroll-padding-inline:16px;
+        overscroll-behavior-inline:contain;
+      }
+      .theme-done { width:calc(100% - 32px); margin-inline:16px; }
+    }
+    @media (max-width:760px) and (pointer:coarse) {
+      .theme-grid { scroll-snap-type:x proximity; }
+      .theme-card { scroll-snap-align:start; }
+    }
+  </style>
+  <dialog class="dialog-backdrop" id="themeDialog" aria-labelledby="themeTitle">
+    <div class="dialog-inner">
+      <h2 id="themeTitle">选择主题</h2>
+      <div class="theme-paper-preview" aria-label="纸面示例">
+        <strong>给今天留一行</strong>
+        <p><span class="sample-line">雨停了，窗外的树还在滴水。</span><span class="sample-line">把刚才想到的事写下来。</span></p>
+      </div>
+      <p class="theme-swipe"><span class="theme-touch-label">左右滑动查看更多配色</span><span class="theme-wheel-label">滚动鼠标滚轮查看更多配色</span></p>
+      <div class="theme-grid" role="group" aria-label="主题配色">
+        <button class="theme-card" type="button" data-theme="light" aria-pressed="false">
+          <span class="theme-swatch" aria-hidden="true" style="--swatch-rail:#2331a8;--swatch-paper:#f8f7f1;--swatch-dot:#c9ff36;--swatch-line:#a9aed3"></span>
+          <span><strong>蓝纸</strong><small>钴蓝 · 暖白</small></span><span class="theme-check" aria-hidden="true">已选</span>
+        </button>
+        <button class="theme-card" type="button" data-theme="dark" aria-pressed="false">
+          <span class="theme-swatch" aria-hidden="true" style="--swatch-rail:#252b50;--swatch-paper:#1a1f31;--swatch-dot:#a8d6c2;--swatch-line:#717997"></span>
+          <span><strong>夜墨</strong><small>深靛 · 青绿</small></span><span class="theme-check" aria-hidden="true">已选</span>
+        </button>
+        <button class="theme-card" type="button" data-theme="pine" aria-pressed="false">
+          <span class="theme-swatch" aria-hidden="true" style="--swatch-rail:#3c6356;--swatch-paper:#f2eee4;--swatch-dot:#efcd89;--swatch-line:#a4ad9f"></span>
+          <span><strong>松雾</strong><small>松绿 · 淡琥珀</small></span><span class="theme-check" aria-hidden="true">已选</span>
+        </button>
+        <button class="theme-card" type="button" data-theme="orange" aria-pressed="false">
+          <span class="theme-swatch" aria-hidden="true" style="--swatch-rail:#ab3d1d;--swatch-paper:#fff1dd;--swatch-dot:#ffbb54;--swatch-line:#cf9a77"></span>
+          <span><strong>橘汽</strong><small>暖橙 · 奶油纸 · 金橘</small></span><span class="theme-check" aria-hidden="true">已选</span>
+        </button>
+        <button class="theme-card" type="button" data-theme="berry" aria-pressed="false">
+          <span class="theme-swatch" aria-hidden="true" style="--swatch-rail:#623892;--swatch-paper:#fcf2f8;--swatch-dot:#ff9acb;--swatch-line:#c7a6cf"></span>
+          <span><strong>莓糖</strong><small>浆果紫 · 雾粉纸 · 亮粉</small></span><span class="theme-check" aria-hidden="true">已选</span>
+        </button>
+      </div>
+      <button class="theme-done" id="closeTheme" type="button">完成</button>
+    </div>
+  </dialog>
   <script>
     (() => {
       const STORAGE_KEY = 'liubai-memo-v2';
+      const THEME_NAMES = new Map([['light','蓝纸'],['dark','夜墨'],['pine','松雾'],['orange','橘汽'],['berry','莓糖']]);
+      const TOOLS_HINT_KEY = 'liubai-memo-tools-hint-v1';
       const LEGACY_KEY = 'liubai-memo-v1';
       const SECURE_KEY = 'liubai-memo-secure-v1';
       const MAX_TRASH_AGE = 30 * 24 * 60 * 60 * 1000;
@@ -733,7 +924,7 @@
           notes,
           trash,
           activeId: typeof value?.activeId === 'string' ? value.activeId : (notes[0]?.id || seedNotes[0].id),
-          theme: value?.theme === 'dark' ? 'dark' : 'light'
+          theme: THEME_NAMES.has(value?.theme) ? value.theme : 'light'
         };
       }
 
@@ -881,7 +1072,7 @@
         }).catch(error => {
           if (sequence === writeVersion) {
             unsaved = true;
-            setSaveStatus('尚未保存 · 请重试或导出备份');
+            setSaveStatus('尚未保存');
           }
           throw error;
         });
@@ -889,9 +1080,11 @@
       }
 
       function setSaveStatus(message) {
+        const failed = message === '尚未保存';
         document.querySelector('#saveStatus').textContent = message;
-        document.querySelector('#saveStatus').classList.toggle('save-error', message.startsWith('尚未保存'));
-        document.querySelector('#retrySaveButton').hidden = !message.startsWith('尚未保存');
+        document.querySelector('#saveStatus').classList.toggle('save-error', failed);
+        document.querySelector('.save-line [data-save-retry]').hidden = !failed;
+        document.querySelector('#railSaveError').hidden = !failed;
       }
 
       function scheduleSave() {
@@ -1033,8 +1226,14 @@
 
       function renderTheme() {
         document.body.classList.toggle('dark-theme', state.theme === 'dark');
-        document.querySelector('#themeLabel').textContent = state.theme === 'dark' ? '浅色主题' : '深色主题';
-        document.querySelector('#themeButton').title = state.theme === 'dark' ? '切换浅色主题' : '切换深色主题';
+        document.body.classList.toggle('pine-theme', state.theme === 'pine');
+        document.body.classList.toggle('orange-theme', state.theme === 'orange');
+        document.body.classList.toggle('berry-theme', state.theme === 'berry');
+        const name = THEME_NAMES.get(state.theme);
+        document.querySelector('#themeLabel').textContent = name;
+        document.querySelectorAll('#themeDialog [data-theme]').forEach(button => {
+          button.setAttribute('aria-pressed', String(button.dataset.theme === state.theme));
+        });
         document.querySelector('#lockLabel').textContent = localStorage.getItem(SECURE_KEY) ? '立即锁定' : '隐私锁';
         const manage = document.querySelector('#manageLockButton');
         manage.hidden = !secureKey;
@@ -1051,11 +1250,13 @@
         document.querySelector('#toolsButton').setAttribute('aria-expanded', 'false');
       }
 
-      function toggleToolsMenu() {
+      function toggleToolsMenu(event) {
         const panel = document.querySelector('#toolsPanel');
         const open = panel.hidden;
+        dismissToolsHint();
         panel.hidden = !open;
         document.querySelector('#toolsButton').setAttribute('aria-expanded', String(open));
+        if (open && event.detail === 0) document.querySelector('#closeTools').focus();
       }
 
       function showToast(message, undo = false) {
@@ -1178,8 +1379,9 @@
         render();
       }
 
-      function applyTheme() {
-        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      function applyTheme(theme) {
+        if (!state || transactionBusy || !THEME_NAMES.has(theme)) return;
+        state.theme = theme;
         renderTheme();
         persist().catch(() => {});
       }
@@ -1531,18 +1733,15 @@
       document.querySelector('#newNote').addEventListener('click', () => createNote());
       document.querySelector('#backButton').addEventListener('click', () => app.classList.remove('editing'));
       document.querySelector('#toolsButton').addEventListener('click', toggleToolsMenu);
-      document.querySelector('#closeTools').addEventListener('click', closeToolsMenu);
+      document.querySelector('#closeTools').addEventListener('click', () => {
+        closeToolsMenu();
+        document.querySelector('#toolsButton').focus();
+      });
       document.addEventListener('pointerdown', event => {
         const panel = document.querySelector('#toolsPanel');
         const button = document.querySelector('#toolsButton');
         if (panel.hidden || panel.contains(event.target) || button.contains(event.target)) return;
         closeToolsMenu();
-      });
-      document.addEventListener('keydown', event => {
-        const panel = document.querySelector('#toolsPanel');
-        if (event.key !== 'Escape' || panel.hidden) return;
-        closeToolsMenu();
-        document.querySelector('#toolsButton').focus();
       });
       titleInput.addEventListener('input', scheduleEditorSave);
       contentInput.addEventListener('input', scheduleEditorSave);
@@ -1603,9 +1802,16 @@
         note.checklist.splice(Number(row.dataset.checkIndex),1); note.updatedAt=Date.now(); renderChecklist(note); scheduleSave();
       });
       document.querySelector('#dataButton').addEventListener('click', exportBackup);
-      document.querySelector('#retrySaveButton').addEventListener('click', async () => {
-        try { await flushSave(); showToast('已保存到本机'); }
-        catch (_) { showToast('仍未保存，请导出备份保留当前内容'); }
+      document.querySelectorAll('[data-save-retry]').forEach(button => {
+        button.addEventListener('click', async event => {
+          if (!state || transactionBusy) return;
+          if (event.detail === 0) {
+            const target = button.closest('.save-line') ? '#saveStatus' : '#listHeading';
+            document.querySelector(target).focus({preventScroll:true});
+          }
+          try { await flushSave(); }
+          catch (_) { showToast('仍未保存，可在「数据与备份」导出当前内容'); }
+        });
       });
       document.querySelector('#importInput').addEventListener('change', async event => {
         try { await importBackup(event.target.files[0]); }
@@ -1674,7 +1880,66 @@
           }
         }
       });
-      document.querySelector('#themeButton').addEventListener('click', applyTheme);
+      const themeDialog = document.querySelector('#themeDialog');
+      const themeGrid = themeDialog.querySelector('.theme-grid');
+      themeGrid.addEventListener('wheel', event => {
+        if (event.ctrlKey || event.shiftKey || !event.deltaY || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+        const maxScroll = themeGrid.scrollWidth - themeGrid.clientWidth;
+        if (maxScroll <= 0) return;
+        const current = themeGrid.scrollLeft;
+        const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? themeGrid.clientWidth : 1;
+        const next = Math.max(0, Math.min(maxScroll, current + event.deltaY * unit));
+        if (Math.abs(next - current) < 0.5) return;
+        event.preventDefault();
+        themeGrid.scrollLeft = next;
+      }, {passive:false});
+      const themeButton = document.querySelector('#themeButton');
+      const toolsButton = document.querySelector('#toolsButton');
+      let hintTimer;
+      let hintObserver;
+
+      function dismissToolsHint() {
+        hintObserver?.disconnect();
+        clearTimeout(hintTimer);
+        toolsButton.classList.remove('show-tools-hint');
+        try { localStorage.setItem(TOOLS_HINT_KEY,'1'); } catch (_) {}
+      }
+
+      function showFirstToolsHint() {
+        try { if (localStorage.getItem(TOOLS_HINT_KEY)) return; } catch (_) {}
+        hintObserver = new IntersectionObserver(([entry], observer) => {
+          if (entry.intersectionRatio < 0.75) return;
+          observer.disconnect();
+          toolsButton.classList.add('show-tools-hint');
+          try { localStorage.setItem(TOOLS_HINT_KEY,'1'); } catch (_) {}
+          hintTimer = setTimeout(dismissToolsHint,5000);
+        }, {threshold:0.75});
+        hintObserver.observe(toolsButton);
+      }
+
+      function closeThemePanel(restoreFocus = true) {
+        if (!themeDialog.open) return;
+        themeDialog.close();
+        themeButton.setAttribute('aria-expanded','false');
+        if (restoreFocus) toolsButton.focus({preventScroll:true});
+      }
+
+      themeButton.addEventListener('click', () => {
+        closeToolsMenu();
+        themeDialog.show();
+        themeButton.setAttribute('aria-expanded','true');
+        const selected = themeDialog.querySelector('[aria-pressed="true"]');
+        selected?.focus({preventScroll:true});
+        selected?.scrollIntoView({block:'nearest',inline:'nearest'});
+      });
+      themeDialog.addEventListener('click', event => {
+        const button = event.target.closest('[data-theme]');
+        if (button) applyTheme(button.dataset.theme);
+      });
+      document.querySelector('#closeTheme').addEventListener('click', () => closeThemePanel());
+      document.addEventListener('pointerdown', event => {
+        if (!themeDialog.contains(event.target)) closeThemePanel(false);
+      });
       document.querySelector('#lockButton').addEventListener('click', () => { closeToolsMenu(); localStorage.getItem(SECURE_KEY) ? lockApp() : setupLock(); });
       const lockDialog = document.querySelector('#lockDialog');
       document.querySelector('#manageLockButton').addEventListener('click', () => {
@@ -1734,7 +1999,8 @@
         if(command && event.key.toLowerCase()==='n') { event.preventDefault(); if(state) createNote(); }
         if(command && event.key.toLowerCase()==='s') { event.preventDefault(); if(state) { try { await flushSave(); showToast('已保存'); } catch(_) { showToast('保存失败'); } } }
         if(event.key==='Escape') {
-          if(!document.querySelector('#toolsPanel').hidden) closeToolsMenu();
+          if(themeDialog.open) { event.preventDefault(); closeThemePanel(); }
+          else if(!document.querySelector('#toolsPanel').hidden) { closeToolsMenu(); toolsButton.focus(); }
           else if(lockDialog.open) return;
           else app.classList.remove('editing');
         }
@@ -1767,6 +2033,7 @@
         }
         document.body.classList.remove('locked');
         lockScreen.hidden = true;
+        showFirstToolsHint();
         await persist().catch(()=>{});
         registerWebMcpTools();
       }

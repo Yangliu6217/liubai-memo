@@ -29,13 +29,13 @@ function harness(entries = {}) {
       querySelector(s){return el(id+s)},querySelectorAll(){return []},focus(){},close(){this.open=false},showModal(){this.open=true},append(){},click(){},remove(){} });
     return elements.get(id);
   };
-  const document = {querySelector:el,createElement:tag=>el('created-'+tag),addEventListener(){},body:el('body')};
+  const document = {querySelector:el,querySelectorAll(){return []},createElement:tag=>el('created-'+tag),addEventListener(){},body:el('body')};
   const storage = {getItem:k=>memory.has(k)?memory.get(k):null,
     setItem(k,v){if(++writes===failAt)throw Error('quota');memory.set(k,v)}, removeItem:k=>memory.delete(k)};
   const ctx=vm.createContext({document,window:{addEventListener(){}},localStorage:storage,
     crypto:webcrypto,TextEncoder,TextDecoder,console,setTimeout,clearTimeout,Blob,URL:{createObjectURL:()=> 'blob:fixture',revokeObjectURL(){}},
     btoa:s=>Buffer.from(s,'binary').toString('base64'),atob:s=>Buffer.from(s,'base64').toString('binary'),
-    confirm:()=>true,alert(){},AbortController});
+    confirm:()=>true,alert(){},AbortController,IntersectionObserver:class { observe(){} disconnect(){} }});
   vm.runInContext(script,ctx);
   return {api:ctx.api,memory,el,failNext(){failAt=writes+1},failIn(n){failAt=writes+n},allow(){failAt=Infinity}};
 }
