@@ -415,7 +415,7 @@
     .empty-list { padding: 24px 14px; color: #d2d6ff; font-size: .92rem; line-height: 1.6; }
     .rail-footer { position: relative; display: flex; justify-content: flex-end; padding: 7px 18px 12px; margin-top: auto; }
     .more-button { position: relative; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
-    .tools-hint { position:absolute; right:100%; white-space:nowrap; padding:4px 9px; border:1px solid #ffffff45; background:var(--blue-deep); color:white; font-size:.8125rem; pointer-events:none; visibility:hidden; }
+    .tools-hint { position:absolute; right:100%; white-space:nowrap; padding:4px 9px; border:1px solid #ffffff45; background:var(--blue-deep); color:white; font-size:.8125rem; visibility:hidden; }
     .more-button[aria-expanded="false"]:is(:focus-visible,.show-tools-hint) .tools-hint { visibility:visible; }
     @media (hover:hover) {
       .more-button[aria-expanded="false"]:hover .tools-hint { visibility:visible; }
@@ -1253,9 +1253,9 @@
       function toggleToolsMenu(event) {
         const panel = document.querySelector('#toolsPanel');
         const open = panel.hidden;
-        dismissToolsHint();
         panel.hidden = !open;
         document.querySelector('#toolsButton').setAttribute('aria-expanded', String(open));
+        if (open) dismissToolsHint();
         if (open && event.detail === 0) document.querySelector('#closeTools').focus();
       }
 
@@ -1605,6 +1605,7 @@
           lockScreen.hidden = true;
           render();
           document.querySelector('#unlockPassword').value = '';
+          showFirstToolsHint();
           registerWebMcpTools();
           if (disable) showToast('密码锁已关闭');
           return true;
@@ -1895,26 +1896,19 @@
       }, {passive:false});
       const themeButton = document.querySelector('#themeButton');
       const toolsButton = document.querySelector('#toolsButton');
-      let hintTimer;
-      let hintObserver;
+      let toolsHintAcknowledged = false;
 
       function dismissToolsHint() {
-        hintObserver?.disconnect();
-        clearTimeout(hintTimer);
+        toolsHintAcknowledged = true;
         toolsButton.classList.remove('show-tools-hint');
-        try { localStorage.setItem(TOOLS_HINT_KEY,'1'); } catch (_) {}
+        try { localStorage.setItem(TOOLS_HINT_KEY,'opened'); } catch (_) {}
       }
 
       function showFirstToolsHint() {
-        try { if (localStorage.getItem(TOOLS_HINT_KEY)) return; } catch (_) {}
-        hintObserver = new IntersectionObserver(([entry], observer) => {
-          if (entry.intersectionRatio < 0.75) return;
-          observer.disconnect();
-          toolsButton.classList.add('show-tools-hint');
-          try { localStorage.setItem(TOOLS_HINT_KEY,'1'); } catch (_) {}
-          hintTimer = setTimeout(dismissToolsHint,5000);
-        }, {threshold:0.75});
-        hintObserver.observe(toolsButton);
+        if (toolsHintAcknowledged) return;
+        // The previous value "1" only meant the timed hint had appeared.
+        try { if (localStorage.getItem(TOOLS_HINT_KEY) === 'opened') return; } catch (_) {}
+        toolsButton.classList.add('show-tools-hint');
       }
 
       function closeThemePanel(restoreFocus = true) {

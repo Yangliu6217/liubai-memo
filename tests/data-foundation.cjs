@@ -13,7 +13,7 @@ script = script.replace(/      initialize\(\);\s*\}\)\(\);\s*$/, `
   globalThis.api = { initialize, normalizeState, validateImport, mergeImport, persist,
     async importBackup(file) { await importBackup(file); if(pendingImport?.data) await commitImport(pendingImport.data); },
     commitImport, previewImport, encodeBackup, decodeBackup, backupSnapshot, openBackupPage, downloadBackup,
-    pending() { return pendingImport; },
+    pending() { return pendingImport; }, toggleToolsMenu,
     lockApp, unlockApp, deriveEncryptionKey, decryptState, scheduleSave, flushSave, prepareVaultChange, commitVaultChange,
     set(v) { state = v; }, get() { return state; }, busy() { return transactionBusy; },
     dirty() { return unsaved; }, queued() { return writeQueue; },
@@ -24,9 +24,12 @@ function harness(entries = {}) {
   const memory = new Map(Object.entries(entries)), elements = new Map();
   let writes = 0, failAt = Infinity;
   const el = id => {
-    if (!elements.has(id)) elements.set(id, { hidden:false, value:'', textContent:'',
-      classList:{add(){},remove(){},toggle(){}},addEventListener(){},setAttribute(){},
+    if (!elements.has(id)) {
+      const classes = new Set();
+      elements.set(id, { hidden:id==='#toolsPanel', value:'', textContent:'',
+      classList:{add(name){classes.add(name)},remove(name){classes.delete(name)},contains(name){return classes.has(name)},toggle(){}},addEventListener(){},setAttribute(){},
       querySelector(s){return el(id+s)},querySelectorAll(){return []},focus(){},close(){this.open=false},showModal(){this.open=true},append(){},click(){},remove(){} });
+    }
     return elements.get(id);
   };
   const document = {querySelector:el,querySelectorAll(){return []},createElement:tag=>el('created-'+tag),addEventListener(){},body:el('body')};
@@ -35,7 +38,7 @@ function harness(entries = {}) {
   const ctx=vm.createContext({document,window:{addEventListener(){}},localStorage:storage,
     crypto:webcrypto,TextEncoder,TextDecoder,console,setTimeout,clearTimeout,Blob,URL:{createObjectURL:()=> 'blob:fixture',revokeObjectURL(){}},
     btoa:s=>Buffer.from(s,'binary').toString('base64'),atob:s=>Buffer.from(s,'base64').toString('binary'),
-    confirm:()=>true,alert(){},AbortController,IntersectionObserver:class { observe(){} disconnect(){} }});
+    confirm:()=>true,alert(){},AbortController});
   vm.runInContext(script,ctx);
   return {api:ctx.api,memory,el,failNext(){failAt=writes+1},failIn(n){failAt=writes+n},allow(){failAt=Infinity}};
 }
@@ -179,4 +182,24 @@ async function vaultTests() {
   assert.equal(fresh.api.get().notes[0].id,'external');
   console.log('PASS new lock and stale confirmation protection');
 }
-main().then(backupTests).then(vaultTests).catch(error=>{console.error(error);process.exitCode=1});
+async function toolsHintTests() {
+  const key = 'liubai-memo-tools-hint-v1';
+  for (const entries of [{}, {[key]:'1'}]) {
+    const first = harness(entries);
+    await first.api.initialize();
+    assert(first.el('#toolsButton').classList.contains('show-tools-hint'));
+    assert.notEqual(first.memory.get(key),'opened');
+    const reloaded = harness(Object.fromEntries(first.memory));
+    await reloaded.api.initialize();
+    assert(reloaded.el('#toolsButton').classList.contains('show-tools-hint'));
+    reloaded.api.toggleToolsMenu({detail:0});
+    assert.equal(reloaded.el('#toolsPanel').hidden,false);
+    assert(!reloaded.el('#toolsButton').classList.contains('show-tools-hint'));
+    assert.equal(reloaded.memory.get(key),'opened');
+    const returning = harness(Object.fromEntries(reloaded.memory));
+    await returning.api.initialize();
+    assert(!returning.el('#toolsButton').classList.contains('show-tools-hint'));
+  }
+  console.log('PASS tools hint persists until menu actually opens, including pre-upgrade timed hints');
+}
+main().then(backupTests).then(vaultTests).then(toolsHintTests).catch(error=>{console.error(error);process.exitCode=1});
