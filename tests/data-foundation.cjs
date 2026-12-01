@@ -26,7 +26,7 @@ function harness(entries = {}) {
   const el = id => {
     if (!elements.has(id)) {
       const classes = new Set();
-      elements.set(id, { hidden:id==='#toolsPanel', value:'', textContent:'',
+      elements.set(id, { hidden:id==='#toolsPanel', value:'', textContent:'', dataset:{},
       classList:{add(name){classes.add(name)},remove(name){classes.delete(name)},contains(name){return classes.has(name)},toggle(){}},addEventListener(){},setAttribute(){},
       querySelector(s){return el(id+s)},querySelectorAll(){return []},focus(){},close(){this.open=false},showModal(){this.open=true},append(){},click(){},remove(){} });
     }
